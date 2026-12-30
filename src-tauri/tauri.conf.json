@@ -1,0 +1,14 @@
+{
+  "productName": "Callisto Redux",
+  "version": "0.1.0",
+  "identifier": "callistoredux.launcher",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "label": "main", "title": "Callisto Redux", "width": 1280, "height": 720, "minWidth": 720, "minHeight": 400, "visible": false, "theme": "Dark", "backgroundColor": "#05070c" }
+    ],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost" }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

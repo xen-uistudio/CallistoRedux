@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Callisto Redux</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="game">
+<div class="space" aria-hidden="true"><i class="dome"></i><i class="glow"></i></div>
+<header class="top">
+  <h1>Callisto Redux<span>G-Police</span></h1>
+  <nav role="tablist" aria-label="Bereiche">
+    <button role="tab" aria-selected="true" data-page="game">Start</button>
+    <button role="tab" aria-selected="false" data-page="settings">Einstellungen</button>
+    <button role="tab" aria-selected="false" data-page="controls">Steuerung</button>
+  </nav>
+  <div class="side">
+    <button class="play" disabled>Spielen</button>
+    <div id="language" role="radiogroup" aria-label="Sprache">
+      <button role="radio" data-code="de" lang="de" title="Deutsch">DE</button>
+      <button role="radio" data-code="en" lang="en" title="English">EN</button>
+    </div>
+  </div>
+</header>
+<main>
+  <section id="game">
+    <div class="hero">
+      <svg class="city" viewBox="0 0 620 400" aria-hidden="true">
+        <defs>
+          <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a0" stop-opacity=".55"/><stop offset="1" stop-color="#ffd9a0" stop-opacity="0"/></linearGradient>
+          <linearGradient id="house" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2c50"/><stop offset="1" stop-color="#0a1122"/></linearGradient>
+          <pattern id="lights" width="14" height="16" patternUnits="userSpaceOnUse"><path d="M3 4h3v4H3zM9 11h3v3H9z" fill="#ffb861" opacity=".5"/><path d="M9 4h3v3H9z" fill="#56b4ff" opacity=".35"/></pattern>
+        </defs>
+        <g fill="url(#house)"><path d="M20 400V220h62v180zM96 400V160l30-18v258zM140 400V250h70v150zM470 400V190h54v210zM536 400V130l34 14v256zM330 400V270h64v130zM404 400V230h54v170zM224 400V290h92v110z"/></g>
+        <g fill="url(#lights)"><path d="M24 230h54v170H24zM100 172h22v228h-22zM146 260h58v140h-58zM474 200h46v200h-46zM540 152h26v248h-26zM336 280h52v120h-52zM408 240h46v160h-46zM230 300h80v100h-80z"/></g>
+        <g class="traffic"><path d="M-40 262H660"/><path d="M660 238H-40"/></g>
+        <g class="havoc">
+          <path class="light" d="M296 176 206 400h210z" fill="url(#beam)"/>
+          <path d="M246 150l44-26h40l30 16 74-4 16-22h10l-6 34-20 8-72 8-26 18h-56l-34-18z" fill="#22355c" stroke="#56b4ff" stroke-width="1.4"/>
+          <path d="M252 150l40-22h18l-8 22z" fill="#56b4ff" opacity=".55"/>
+          <path d="M322 122h34l14 16h-52zM318 164h44l12 14h-50z" fill="#2f4678" stroke="#56b4ff" stroke-width="1"/>
+          <circle class="flame" cx="378" cy="130" r="5"/><circle class="flame" cx="382" cy="171" r="5"/>
+        </g>
+      </svg>
+      <div>
+        <h2 id="headline"></h2>
+        <p id="status"></p>
+        <div id="mode" role="radiogroup" aria-label="Spielweise" hidden>
+          <button role="radio" data-original="0"><b>Verbessert</b><small>Breitbild, flüssig, neues HUD</small></button>
+          <button role="radio" data-original="1"><b>Wie 1997</b><small>So original wie möglich</small></button>
+        </div>
+        <button class="play" id="play" disabled>Spielen</button>
+        <div id="progress" role="progressbar" aria-label="Import" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <h3><label for="version">Spielfassung</label></h3>
+        <select id="version"></select>
+        <p id="path" class="path"></p>
+        <p id="extras" class="path"></p>
+        <button id="choose" class="link">Vorhandenen Ordner ohne Import benutzen</button>
+      </div>
+      <div class="card">
+        <h3>Spieldaten importieren</h3>
+        <p class="hint">Von der CD, aus einem CD-Abbild (ISO, BIN/CUE), einer ZIP oder einem Ordner. Mit der CUE-Datei kommt auch die Musik mit. Du kannst die Datei auch hierher ziehen.</p>
+        <div class="buttons"><button id="file">Datei wählen</button><button id="folder">CD oder Ordner wählen</button></div>
+      </div>
+    </div>
+  </section>
+  <section id="settings" hidden>
+    <header><h2>Einstellungen</h2><p id="plain" class="hint" hidden>„Wie 1997“ ist gewählt: Die ausgegrauten Punkte wirken dann nicht.</p></header>
+    <div class="cards">
+      <div class="card"><h3>Bild</h3><div id="picture"></div></div>
+      <div class="card"><h3>Grafik</h3><div id="quality"></div></div>
+      <div class="card"><h3>Oberfläche und Maus</h3><div id="look"></div></div>
+      <div class="card"><h3>Lautstärke</h3><div id="sound"></div></div>
+    </div>
+  </section>
+  <section id="controls" hidden>
+    <header><h2>Steuerung</h2><button id="defaults">Standardbelegung</button></header>
+    <p id="note" class="hint" aria-live="polite"></p>
+    <div class="cards">
+      <div class="card"><h3>Fliegen</h3><div id="keys0"></div></div>
+      <div class="card"><h3>Waffen und Ziel</h3><div id="keys1"></div></div>
+      <div class="card"><h3>Weiteres</h3><div id="keys2"></div></div>
+      <div class="card"><h3>Gamepad</h3><p class="hint pad">Linker Stick lenkt, RT und LT geben Schub, RB oder A feuert, LB ist die Luftbremse, B erfasst das Ziel, X wechselt die Waffe, Y die Ansicht, Steuerkreuz oder rechter Stick steigt und sinkt, Start ist das Pausenmenü.</p></div>
+    </div>
+  </section>
+  <p id="error" role="alert"></p>
+</main>
+<div id="curtain" hidden><p>Spiel wird gestartet …</p></div>
+<div id="drop" hidden><p>Loslassen, um die Spieldaten zu importieren</p></div>
+<script src="lang.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
