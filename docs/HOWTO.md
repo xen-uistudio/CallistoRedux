@@ -29,6 +29,7 @@ WebView2, which is part of Windows 11.
 You can switch between German and English at the top right. Then choose one of these ways:
 
 - **Choose file**: a CD image (`iso`, `bin`/`cue`, `img`) or a ZIP. Choose the CUE file to bring the music along.
+  For a setup package of version 1.19, choose the file `…Setup-1.bin`.
 - **Choose CD or folder**: your CD or a folder with the installed game
 - **Drag and drop**: drop the file or folder onto the window
 
@@ -114,8 +115,8 @@ have completed at least one. **Load game** in the main menu brings it back.
 
 ## 7. If something does not work
 
-- **The import finds no game:** the source must contain `GPOLICE.EXE`. The launcher cannot read a setup program (`Setup.exe`
-  with `Setup-1.bin`); install it once and choose the installed folder.
+- **The import finds no game:** the source must contain `GPOLICE.EXE`. If the launcher reports an
+  installer, it cannot unpack it; install it once and choose the installed folder.
 - **The game asks for the CD:** the music is missing. Import the CUE file or a folder that contains the music.
 - **The game runs slowly:** switch off "Double resolution", reduce the view distance or make the window smaller.
 - **Anything else:** open an [issue](https://github.com/xen-uistudio/CallistoRedux/issues) and attach `callistoredux.log` from

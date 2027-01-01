@@ -1,8 +1,8 @@
-//! Holt die Spieldateien aus einem CD-Abbild, einer ZIP oder einem Ordner. Jede Fassung bekommt einen
+//! Holt die Spieldateien aus einem CD-Abbild, einer ZIP, einem Setup-Paket oder einem Ordner. Jede Fassung bekommt einen
 //! eigenen Ordner; Spielstände und Einstellungen darin bleiben erhalten. Die Musik der CD kommt als
 //! WAV nach cd1 oder cd2, für die zweite CD genügt ein weiterer Import.
 
-use crate::{archive::{self, Archive}, image, lang::tr};
+use crate::{archive::{self, Archive, INSTALLER}, image, lang::tr};
 use std::{fs, io::{self, Read, Seek, SeekFrom, Write}, path::{Path, PathBuf}};
 
 /// Ohne diese läuft das Spiel nicht.
@@ -10,7 +10,6 @@ const NEEDED: [&str; 5] = ["RES.RDA", "RES.RDI", "RES.RDR", "RES.RDT", "RES.RDX"
 /// Gehört dem Spieler: nur übernehmen, wo es noch fehlt.
 const OWN: [&str; 3] = ["GPOLICE.CFG", "GPOLICE.SAV", "registry.txt"];
 const IMAGES: [&str; 5] = [".cue", ".iso", ".bin", ".img", ".zip"];
-const INSTALLER: &str = "Hier liegt nur das Installationsprogramm. Installiere G-Police einmal und wähle dann den Installationsordner.";
 const RAW: u64 = 2352;
 /// Auf der fünften Spur unterscheiden sich die beiden CDs: so lang (in Rahmen) ist sie auf der zweiten.
 const FIFTH_ON_TWO: i64 = 0x9bb;
@@ -145,9 +144,6 @@ fn music(t: &[Track], to: &Path, tell: Tell) -> io::Result<()> {
 /// Öffnet, was der Benutzer gewählt hat; ein Abbild in einer ZIP oder einem Ordner wird mit geöffnet.
 /// Liefert auch die CUE-Datei, wenn es eine gibt.
 fn unwrap(from: &Path, work: &Path, tell: Tell) -> Result<(Archive, Option<PathBuf>), String> {
-    // die Daten eines Installationsprogramms (Inno Setup): die Namen darin kennt nur dieses
-    let mut start = [0u8; 8];
-    if from.is_file() && fs::File::open(from).and_then(|mut f| f.read_exact(&mut start)).is_ok() && &start == b"idska32\x1a" { return Err(tr(INSTALLER).into()); }
     let mut from = from.to_path_buf();
     for level in 0..3 {
         let mut a = archive::open(&from).map_err(|e| e.to_string())?;

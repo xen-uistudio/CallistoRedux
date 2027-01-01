@@ -47,7 +47,8 @@ original HUD, cockpit and menus.
    the CUE file brings the CD music along. Import the second CD afterwards, while the first version is selected.
 3. Choose **Enhanced** or **Like 1997** and click "Play".
 
-The launcher cannot read a setup program (`Setup.exe` with `Setup-1.bin`): install it once, then choose the installed folder.
+A setup package of version 1.19 can be read without installing it: choose the file `…Setup-1.bin` (Inno Setup, LZMA2, each file
+packed on its own). Run any other setup program once, then choose the installed folder.
 Music stored as `Music\TrackNN.ogg` is taken along. Each version lives with its own saved games in
 `%LOCALAPPDATA%\callistoredux.launcher\spiele`.
 

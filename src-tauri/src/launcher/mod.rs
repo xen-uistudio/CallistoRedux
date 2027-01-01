@@ -1,6 +1,7 @@
 //! Der Launcher: Import der Spieldaten, Auswahl der Fassung, Einstellungen, Tastenbelegung und Start. Die Oberfläche liegt in ../ui.
 
 pub mod archive;
+pub mod inno;
 pub mod host;
 pub mod import;
 pub mod start;

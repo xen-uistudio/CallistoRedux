@@ -55,6 +55,12 @@ weitere Fassung kommt dort eine Spalte dazu.
 Pfade des eigenen Rechners stehen sonst in der EXE: `CARGO_ENCODED_RUSTFLAGS` mit `-Ctarget-feature=+crt-static` und
 `--remap-path-prefix=<Benutzer>\.cargo=cargo` setzen (Trenner 0x1f), dann `cargo build --release`.
 
+## Setup-Pakete
+
+`launcher/inno.rs` liest `Setup-1.bin` von Inno Setup: nach 12 Byte Kopf je Datei `zlb\x1a`, ein Byte für das Wörterbuch und ein
+LZMA2-Strom, dahinter manchmal ein leerer. Namen und Prüfsummen stehen nur in der Setup.exe; wir erkennen die Dateien der 1.19
+deshalb an Größe und CRC-32 (`KNOWN`), GPOLICE.EXE am Inhalt. Mehrere Dateien in einem Strom gehen so nicht.
+
 ## Prüfen
 
 `CallistoRedux.exe <Spielordner>` startet ohne Launcher. Umgebungsvariablen: `GP_INPUT` (Befehle "ms:befehl a b;…",

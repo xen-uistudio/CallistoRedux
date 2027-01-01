@@ -29,6 +29,7 @@ WebView2, das zu Windows 11 gehört.
 Rechts oben wechselst du zwischen Deutsch und Englisch. Danach hast du die Wahl:
 
 - **Datei wählen**: ein CD-Abbild (`iso`, `bin`/`cue`, `img`) oder eine ZIP. Mit der CUE-Datei kommt auch die Musik mit.
+  Bei einem Setup-Paket der Version 1.19 wählst du die Datei `…Setup-1.bin`.
 - **CD oder Ordner wählen**: deine CD oder ein Ordner mit dem installierten Spiel
 - **Ziehen**: Datei oder Ordner mit der Maus auf das Fenster ziehen
 
@@ -114,8 +115,8 @@ einen roten Rahmen mit Zustandsbalken. Die Karte rechts oben zeigt das erfasste 
 
 ## 7. Wenn etwas nicht klappt
 
-- **Der Import findet kein Spiel:** In der Quelle muss `GPOLICE.EXE` liegen. Ein Setup-Programm (`Setup.exe` mit
-  `Setup-1.bin`) kann der Launcher nicht lesen; installiere es einmal und wähle den Installationsordner.
+- **Der Import findet kein Spiel:** In der Quelle muss `GPOLICE.EXE` liegen. Meldet der Launcher ein
+  Installationsprogramm, kann er es nicht auspacken; installiere es einmal und wähle den Installationsordner.
 - **Das Spiel verlangt die CD:** Die Musik fehlt. Importiere die CUE-Datei oder einen Ordner, der die Musik enthält.
 - **Das Spiel läuft langsam:** „Doppelte Auflösung“ ausschalten, die Sichtweite verringern oder das Fenster verkleinern.
 - **Etwas anderes:** Öffne ein [Issue](https://github.com/xen-uistudio/CallistoRedux/issues) und hänge `callistoredux.log` aus

@@ -47,8 +47,8 @@ originales Cockpit und originale Menüs.
    Mit der CUE-Datei kommt die CD-Musik mit. Die zweite CD danach importieren, während die erste Fassung ausgewählt ist.
 3. **Verbessert** oder **Wie 1997** wählen und auf „Spielen“ klicken.
 
-Ein Setup-Programm (`Setup.exe` mit `Setup-1.bin`) kann der Launcher nicht lesen: einmal installieren und dann den
-Installationsordner wählen. Musik als `Music\TrackNN.ogg` wird dabei übernommen. Jede Fassung liegt mit eigenen Spielständen
+Auch ein Setup-Paket der Version 1.19 lässt sich einlesen, ohne es zu installieren: die Datei `…Setup-1.bin` wählen (Inno Setup,
+LZMA2, jede Datei einzeln gepackt). Andere Setup-Programme einmal installieren und dann den Installationsordner wählen. Musik als `Music\TrackNN.ogg` wird dabei übernommen. Jede Fassung liegt mit eigenen Spielständen
 unter `%LOCALAPPDATA%\callistoredux.launcher\spiele`.
 
 Den Launcher und unsere Menüs gibt es auf Deutsch und Englisch. Stimmen, Filme und Texte des Spiels selbst hängen von der

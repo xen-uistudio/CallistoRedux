@@ -1,6 +1,7 @@
-//! Liest CD-Abbilder (ISO 9660 und UDF, auch roh als BIN), ZIP-Dateien und Ordner: eine Liste von
-//! Dateien, die sich einzeln herausholen lassen.
+//! Liest CD-Abbilder (ISO 9660 und UDF, auch roh als BIN), ZIP-Dateien, Setup-Pakete und Ordner: eine
+//! Liste von Dateien, die sich einzeln herausholen lassen.
 
+use crate::inno;
 use std::{fs::File, io::{self, Read, Seek, SeekFrom, Write}, path::{Path, PathBuf}};
 
 const SECTOR: usize = 2048;
@@ -15,6 +16,8 @@ enum Place {
     Bytes(Vec<u8>),
     /// Kopf der Datei in der ZIP, gepackte Größe, Verfahren, Prüfsumme.
     Packed(u64, u64, u16, u32),
+    /// Aus einem Installationsprogramm: Ort, Größe des Wörterbuchs, Prüfsumme.
+    Inno(u64, u32, u32),
 }
 
 pub struct Entry {
@@ -38,6 +41,8 @@ pub struct Archive {
     layout: (usize, usize),
 }
 
+pub const INSTALLER: &str = "Hier liegt nur das Installationsprogramm. Installiere G-Police einmal und wähle dann den Installationsordner.";
+
 fn bad(text: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, crate::lang::tr(text))
 }
@@ -60,6 +65,14 @@ pub fn open(path: &Path) -> io::Result<Archive> {
     let mut a = Archive { entries: vec![], file: Some(file), layout: (SECTOR, 0) };
     if &head[..2] == b"PK" {
         a.zip()?;
+        return Ok(a);
+    }
+    if head.starts_with(inno::MAGIC) {
+        let broken = |e: io::Error| if e.kind() == io::ErrorKind::UnexpectedEof { bad("Die Datei ist beschädigt oder unvollständig.") } else { e };
+        let files = inno::list(a.file.as_mut().unwrap()).map_err(broken)?.filter(|f| !f.is_empty()).ok_or_else(|| bad(INSTALLER))?;
+        for (name, size, found) in files {
+            a.add(name, size, match found { inno::Found::Packed(at, dict, crc) => Place::Inno(at, dict, crc), inno::Found::Ready(d) => Place::Bytes(d) })?;
+        }
         return Ok(a);
     }
     if raw {
@@ -302,6 +315,16 @@ impl Archive {
                 let mut data = flate2::CrcReader::new(data.take(size));
                 let n = io::copy(&mut data, out)?;
                 if n == size && data.crc().sum() != crc { return Err(bad("Die ZIP-Datei ist beschädigt.")); }
+                n
+            }
+            &Place::Inno(at, dict, crc) => {
+                let f = self.file.as_mut().ok_or_else(|| bad("keine Datei"))?;
+                let mut data = flate2::CrcReader::new(inno::unpack(f, at, dict, size)?);
+                let n = io::copy(&mut data, out).map_err(|e| {
+                    // ohne Fehlernummer von Windows kommt er vom Entpacken
+                    if e.raw_os_error().is_none() { bad("Die Datei ist beschädigt oder unvollständig.") } else { e }
+                })?;
+                if n == size && data.crc().sum() != crc { return Err(bad("Die Datei ist beschädigt oder unvollständig.")); }
                 n
             }
         };

@@ -1,6 +1,6 @@
 [package]
 name = "callisto-redux"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "GPL-3.0-only"
 publish = false
@@ -18,6 +18,8 @@ sha2 = "0.10"
 flate2 = "1"
 lewton = "0.10"
 rfd = { version = "0.15", default-features = false }
+# für Setup-Pakete
+lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "optimization"] }
 
 [build-dependencies]
 tauri-build = "2"
@@ -31,6 +33,10 @@ strip = true
 # klein: die Oberfläche muss nicht schnell sein, nur unser eigener Code
 [profile.release.package."*"]
 opt-level = "s"
+
+# entpackt ein halbes Gigabyte
+[profile.release.package.lzma-rust2]
+opt-level = 3
 
 # zum Entwickeln: schnell gebaut, trotzdem schnell genug zum Spielen
 [profile.dev]
