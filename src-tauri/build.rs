@@ -4,5 +4,8 @@ fn main() {
     for a in ["/DYNAMICBASE:NO", "/BASE:0x20000000", "/LARGEADDRESSAWARE:NO"] {
         println!("cargo:rustc-link-arg-bins={a}");
     }
-    tauri_build::build();
+    // Ohne asInvoker lenkte Windows bei 32 Bit das Schreiben in geschützte Ordner heimlich um, und
+    // die Spieldaten lägen nicht dort, wo der Launcher sie anzeigt.
+    let windows = tauri_build::WindowsAttributes::new().app_manifest(include_str!("app.manifest"));
+    tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows)).expect("tauri-build");
 }

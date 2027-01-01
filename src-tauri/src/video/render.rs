@@ -48,6 +48,11 @@ struct Gl {
     small: (Target, i32, i32),
     layer: u32,
     drawing: Option<usize>,
+    /// Kantenglättung in großen Fenstern: hier wird gezeichnet, mit vier Punkten je Bildpunkt. Rahmen, Speicher,
+    /// Größe; für welches der beiden Bilder das gerade gilt und ob dort schon alles angekommen ist.
+    multi: (u32, u32, (i32, i32)),
+    owner: Option<usize>,
+    dirty: bool,
     /// Seit begin() hat niemand etwas umgestellt.
     bound: bool,
     game: (i32, i32),
@@ -133,11 +138,12 @@ unsafe fn open() -> Result<Gl, String> {
     interval(0);
     let hz = match GetDeviceCaps(dc, 116) { hz if hz < 30 => 60, hz => hz };
     log!("Bildschirm: {hz} Hz");
+    MEASURE = env("GP_STATS").is_some();
     timeBeginPeriod(1);
     Ok(Gl {
         dc, rc, scene, copy, vertices, cells, array, empty,
         u_size: uniform(scene, c"size"), u_mode: uniform(scene, c"mode"), u_fog: uniform(scene, c"fog"), u_warp: uniform(scene, c"warp"), u_adjust: uniform(copy, c"adjust"),
-        targets: [Target::default(); 2], size: (0, 0), small: (Target::default(), 0, 0), layer: texture(), drawing: None, bound: false, game: (640, 480), aniso: true, hz,
+        targets: [Target::default(); 2], size: (0, 0), small: (Target::default(), 0, 0), layer: texture(), drawing: None, multi: (make(glGenFramebuffers), make(glGenRenderbuffers), (0, 0)), owner: None, dirty: false, bound: false, game: (640, 480), aniso: true, hz,
     })
 }
 
@@ -166,19 +172,31 @@ pub unsafe fn picture(t: &mut Target, w: i32, h: i32) {
     glFramebufferTexture2D(0x8d40, 0x8ce0, 0xde1, t.texture, 0);
 }
 
+/// Bis zu dieser Breite zeichnen wir doppelt so fein; darüber wäre es zu viel, und wir glätten nur die Kanten.
+pub static mut DOUBLE: i32 = 2200;
+
 impl Gl {
     /// Die Auflösung, in der wir zeichnen: die des Fensters, doppelt, solange es sinnvoll ist.
     unsafe fn wanted(&self) -> (i32, i32) {
         if settings::original() { return ddraw::mode(); }
         let p = window::picture();
-        let k = if settings::double() && p.w() <= 3000 { 2 } else { 1 };
+        let k = if settings::double() && p.w() <= DOUBLE { 2 } else { 1 };
         ((p.w() * k).max(64), (p.h() * k).max(48))
     }
 
     /// Passt die beiden Bilder an die Fenstergröße an, der Inhalt bleibt.
     unsafe fn resize(&mut self) {
         let size = self.wanted();
-        if size == self.size { return; }
+        let fine = settings::double() && window::picture().w() > DOUBLE;
+        if size == self.size && fine == (self.multi.2 == size) { return; }
+        self.settle();
+        self.owner = None;
+        self.multi.2 = if fine { size } else { (0, 0) };
+        glBindFramebuffer(0x8d40, self.multi.0);
+        glBindRenderbuffer(0x8d41, self.multi.1);
+        // ausgeschaltet bleibt ein winziger Rest
+        glRenderbufferStorageMultisample(0x8d41, 4, 0x8058, if fine { size.0 } else { 4 }, if fine { size.1 } else { 4 });
+        glFramebufferRenderbuffer(0x8d40, 0x8ce0, 0x8d41, self.multi.1);
         for i in 0..2 {
             let mut new = Target::default();
             picture(&mut new, size.0, size.1);
@@ -194,16 +212,47 @@ impl Gl {
             }
             self.targets[i] = new;
         }
-        log!("Bild: {}x{} für {:?}", size.0, size.1, ddraw::mode());
+        log!("Bild: {}x{}{} für {:?}", size.0, size.1, if fine { ", Kanten geglättet" } else { "" }, ddraw::mode());
         self.size = size;
         self.drawing = None;
         cabin::prepare();
+        polish::prepare();
     }
 
-    unsafe fn target(&mut self, i: usize) {
+    unsafe fn target(&mut self, i: usize) { self.aim(i, true); }
+
+    /// Ab jetzt in dieses Bild; `keep`: was schon darauf ist, wird noch gebraucht.
+    unsafe fn aim(&mut self, i: usize, keep: bool) {
         self.resize();
-        glBindFramebuffer(0x8d40, self.targets[i & 1].frame);
-        glViewport(0, 0, self.size.0, self.size.1);
+        let (i, (w, h)) = (i & 1, self.size);
+        let mut frame = self.targets[i].frame;
+        if self.multi.2 == self.size {
+            if self.owner != Some(i) {
+                if self.owner.is_some() { self.settle(); }
+                if keep {
+                    glDisable(0xc11);
+                    glBindFramebuffer(0x8ca8, frame);
+                    glBindFramebuffer(0x8ca9, self.multi.0);
+                    glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, 0x4000, 0x2600);
+                }
+                self.owner = Some(i);
+            }
+            self.dirty = true;
+            frame = self.multi.0;
+        }
+        glBindFramebuffer(0x8d40, frame);
+        glViewport(0, 0, w, h);
+    }
+
+    /// Bringt das mit geglätteten Kanten Gezeichnete in sein Bild. Nötig, bevor jemand daraus liest.
+    unsafe fn settle(&mut self) {
+        let Some(i) = self.owner.filter(|_| std::mem::take(&mut self.dirty)) else { return };
+        let (w, h) = self.size;
+        self.bound = false;
+        glDisable(0xc11);
+        glBindFramebuffer(0x8ca8, self.multi.0);
+        glBindFramebuffer(0x8ca9, self.targets[i].frame);
+        glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, 0x4000, 0x2600);
     }
 
     /// Ein Bild über die ganze Fläche.
@@ -235,8 +284,9 @@ pub unsafe fn forget(texture: u32) {
 /// Füllt ein Bild; `part`: nur dieses Rechteck einer Fläche dieser Größe.
 pub unsafe fn clear(i: usize, color: u32, part: Option<(Rect, i32, i32)>) {
     let Some(g) = get() else { return };
-    g.target(i);
+    g.aim(i, part.is_some());
     g.drawing = None;
+    if part.is_none() { FRESH = true; }
     if let Some((r, w, h)) = part {
         let (sx, sy) = (g.size.0 as f32 / w as f32, g.size.1 as f32 / h as f32);
         glEnable(0xc11);
@@ -399,24 +449,39 @@ impl Gl {
 }
 
 /// Die Textur des Zustands, bei Bedarf neu geladen; liefert 0 ohne, 1 ohne Deckkraft, 2 mit, bei einem Farbschlüssel ihre Größe, und ihre Nummer.
-unsafe fn bind(g: &Gl, s: &State) -> (i32, Option<(f32, f32)>, u32) {
+unsafe fn bind(g: &mut Gl, s: &State) -> (i32, Option<(f32, f32)>, u32) {
     let t = ddraw::get(s.texture);
     if t.is_null() { return (0, None, 0); }
     let t = &mut *t;
-    if t.texture.1 != t.version {
+    // dazu, wie sie aufbereitet ist: das lässt sich im Spiel umstellen
+    let made = t.version << 2 | (settings::sharp() as u32) << 1 | settings::filter() as u32;
+    if t.texture.1 != made {
         // Aufgeschobenes braucht noch den alten Inhalt
         if ORDERS.iter().any(|o| o.texture == t.texture.0) { flush(); }
         let began = seconds();
         if t.texture.0 == 0 { t.texture.0 = texture(); }
-        t.texture.1 = t.version;
-        glBindTexture(0xde1, t.texture.0);
+        t.texture.1 = made;
         let mut px = t.colors();
         if t.format.mask[3] != 0 || t.key.is_some() { bleed(&mut px, t.w as usize, t.h as usize); }
+        let sharp = settings::sharp();
+        glBindTexture(0xde1, if sharp { g.layer } else { t.texture.0 });
         glTexImage2D(0xde1, 0, 0x8058, t.w, t.h, 0, 0x1908, 0x1401, px.as_ptr());
+        if sharp {
+            if !polish::sharpen(g.layer, t.texture.0, t.w, t.h, s.address == 3) {
+                glBindTexture(0xde1, t.texture.0);
+                glTexImage2D(0xde1, 0, 0x8058, t.w, t.h, 0, 0x1908, 0x1401, px.as_ptr());
+            }
+            // zurück zum begonnenen Bild
+            if let Some(i) = g.drawing { g.target(i); }
+            glUseProgram(g.scene);
+            glBindVertexArray(g.array);
+            glBindTexture(0xde1, t.texture.0);
+        }
         if settings::filter() {
             glGenerateMipmap(0xde1);
             if g.aniso { glTexParameteri(0xde1, 0x84fe, 8); }
         }
+        LOADED += 1;
         spend(0, began);
     }
     (if t.format.mask[3] != 0 || t.key.is_some() { 2 } else { 1 }, t.key.map(|_| (t.w as f32, t.h as f32)), t.texture.0)
@@ -455,6 +520,7 @@ pub unsafe fn read(i: usize, w: i32, h: i32) -> Vec<u16> {
     let mut o = vec![0u16; (w * h) as usize];
     let Some(g) = get() else { return o };
     g.resize();
+    g.settle();
     if (g.small.1, g.small.2) != (w, h) {
         picture(&mut g.small.0, w, h);
         (g.small.1, g.small.2) = (w, h);
@@ -514,6 +580,7 @@ pub struct Stage { pub frame: u32, pub size: (i32, i32), pub double: bool }
 pub unsafe fn stage() -> Option<Stage> {
     flush();
     let g = GL.as_mut()?;
+    g.settle();
     g.bound = false;
     g.drawing.map(|i| Stage { frame: g.targets[i & 1].frame, size: g.size, double: g.size.0 > window::picture().w() * 3 / 2 })
 }
@@ -548,6 +615,7 @@ pub unsafe fn snapshot() -> Option<(Vec<u32>, i32, i32)> {
     let i = ddraw::shown()?;
     let g = get()?;
     g.resize();
+    g.settle();
     let p = window::picture();
     let (w, h) = (p.w(), p.h());
     let mut t = Target::default();
@@ -565,6 +633,22 @@ pub unsafe fn snapshot() -> Option<(Vec<u32>, i32, i32)> {
     Some((px, w, h))
 }
 
+/// Das Bild wurde neu begonnen und leuchtet noch nicht.
+static mut FRESH: bool = false;
+
+/// Lässt leuchten, was bis jetzt gezeichnet ist: die Welt, bevor Cockpit und HUD darüberkommen.
+pub unsafe fn glow() {
+    if !settings::glow() || hud::MENUS || at::film() || !std::mem::take(&mut FRESH) { return; }
+    flush();
+    let Some(g) = GL.as_mut() else { return };
+    let Some(i) = g.drawing else { return };
+    g.target(i);
+    g.settle();
+    g.dirty = g.owner.is_some();
+    polish::glow(g.targets[i & 1].texture, if g.owner.is_some() { g.multi.0 } else { g.targets[i & 1].frame }, g.size.0, g.size.1);
+    resume();
+}
+
 /// Zeigt ein neues Bild des Spiels, mit unserem HUD darauf.
 pub unsafe fn finish(i: usize) {
     if hud::MENUS && !overlay::open() { pad::menus(); }
@@ -576,6 +660,7 @@ pub unsafe fn finish(i: usize) {
         return;
     }
     let (w, h) = ddraw::mode();
+    if FRESH && settings::glow() && !hud::MENUS { begin(i, w, h); glow(); }
     if let Some(sheet) = hud::build(w as f32 / h.max(1) as f32) {
         begin(i, w, h);
         sheet.draw();
@@ -587,6 +672,7 @@ pub unsafe fn finish(i: usize) {
 pub unsafe fn present(i: usize) {
     let Some(g) = get() else { return };
     g.resize();
+    g.settle();
     g.drawing = None;
     let (c, p) = (client(game::WINDOW), window::picture());
     if c.b <= 0 || c.r <= 0 { return; }
@@ -611,6 +697,7 @@ pub unsafe fn present(i: usize) {
     spend(3, began);
     let began = seconds();
     SwapBuffers(g.dc);
+    clock();
     spend(4, began);
     slow();
     count();
@@ -627,6 +714,27 @@ unsafe fn slow() {
     }
     BEFORE = (now, SPENT, TIMES);
 }
+
+/// Zeit der Grafikkarte für ein Bild in Millisekunden, Summe und Anzahl (GP_STATS).
+static mut CARD: (f64, u32) = (0.0, 0);
+/// Misst sie; das Ergebnis kommt ein paar Bilder später.
+unsafe fn clock() {
+    static mut QUERIES: [u32; 6] = [0; 6];
+    static mut N: usize = 0;
+    if !MEASURE { return; }
+    if QUERIES[0] == 0 { glGenQueries(6, QUERIES.as_mut_ptr()); } else { glEndQuery(0x88bf); }
+    N += 1;
+    let q = QUERIES[N % 6];
+    if N > 6 {
+        let mut ns = 0;
+        glGetQueryObjectuiv(q, 0x8866, &mut ns);
+        CARD = (CARD.0 + ns as f64 / 1e6, CARD.1 + 1);
+    }
+    glBeginQuery(0x88bf, q);
+}
+static mut MEASURE: bool = false;
+/// Geladene Texturen seit Beginn.
+static mut LOADED: u32 = 0;
 
 /// So viele Bilder je Sekunde sollen es sein.
 pub unsafe fn rate() -> i32 {
@@ -661,6 +769,8 @@ unsafe fn count() {
         let each = |i: usize| ((SPENT[i] - BEFORE.0[i]) * 1000.0 / n, (TIMES[i] - BEFORE.1[i]) as f64 / n);
         log!("Je Bild: Sammeln {:.1} ms/{:.0}, Zeichnen {:.1} ms/{:.0}, Texturen {:.1} ms, Cockpit {:.1} ms, Takt {:.1} ms, Zeigen {:.1} ms", each(5).0, each(5).1, each(6).0, each(6).1, each(0).0, each(2).0, each(3).0, each(4).0);
         BEFORE = (SPENT, TIMES);
+        log!("Grafikkarte {:.2} ms je Bild, {} Texturen geladen", CARD.0 / CARD.1.max(1) as f64, LOADED);
+        CARD = (0.0, 0);
         log!("{:.1} Bilder je Sekunde, {} Dreiecke je Bild", FRAMES as f64 * 1000.0 / (now - SINCE) as f64, d3d::TRIANGLES / FRAMES as usize);
     }
     (FRAMES, SINCE, d3d::TRIANGLES) = (0, now, 0);

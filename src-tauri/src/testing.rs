@@ -103,6 +103,8 @@ unsafe fn run(what: &str, a: i32, b: i32, c: i32) {
             }
             log!("CD-Befehle: {answers:x?}");
         }
+        // ab welcher Breite nur noch die Kanten geglättet werden
+        "fine" => render::DOUBLE = a,
         "every" => EVERY = a as i64,
         "shot" => LAST = 0,
         "size" => window::place(main, a),

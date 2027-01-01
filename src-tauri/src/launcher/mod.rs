@@ -19,6 +19,10 @@ const REMEMBERED: &str = "spielordner.txt";
 const SIZE: &str = "fenster.txt";
 const LANGUAGE: &str = "sprache.txt";
 const GAMES: &str = "spiele";
+/// Wohin die Spieldaten kommen: "programm" oder "benutzer"; ohne Datei entscheidet `beside`.
+const PLACE: &str = "ablage.txt";
+/// Der Ordner neben dem Programm.
+const GAMEDATA: &str = "gamedata";
 
 #[derive(Serialize)]
 struct View {
@@ -29,6 +33,9 @@ struct View {
     version: Option<&'static str>,
     problem: Option<String>,
     versions: Vec<Version>,
+    /// Die Spieldaten liegen neben dem Programm, und in welchem Ordner.
+    beside: bool,
+    place: String,
     /// Name und Wert, wie in registry.txt.
     values: Vec<(&'static str, u32)>,
     keys: Vec<Row>,
@@ -85,13 +92,38 @@ fn move_in() {
     let _ = std::fs::remove_dir(old);
 }
 
+/// Die beiden Orte für importierte Fassungen: neben dem Programm und in den Anwendungsdaten.
+fn places(app: &AppHandle) -> [Option<PathBuf>; 2] {
+    [std::env::current_exe().ok().and_then(|e| Some(e.parent()?.join(GAMEDATA))), data(app).map(|d| d.join(GAMES))]
+}
+
+/// Liegt das Programm dort, wo es bleibt und wo wir schreiben dürfen? Direkt aus einer ZIP gestartet
+/// liegt es im Ordner für vorübergehende Dateien.
+fn settled() -> bool {
+    let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().and_then(|d| d.canonicalize().ok())) else { return false };
+    std::env::temp_dir().canonicalize().is_ok_and(|t| !dir.starts_with(t)) && import::writable(&dir)
+}
+
+/// Kommen die Spieldaten neben das Programm? Solange nichts gewählt ist: ja, außer es geht dort nicht
+/// oder es gibt schon welche in den Anwendungsdaten (bis 0.1.2 der einzige Ort).
+fn beside(app: &AppHandle) -> bool {
+    match data(app).and_then(|d| std::fs::read_to_string(d.join(PLACE)).ok()).as_deref().map(str::trim) {
+        Some("programm") => true,
+        Some("benutzer") => false,
+        _ => {
+            static SETTLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            places(app)[1].as_ref().is_none_or(|p| import::installed(p).is_empty()) && *SETTLED.get_or_init(settled)
+        }
+    }
+}
+
 fn write(file: &Path, text: &str) {
     let _ = std::fs::create_dir_all(file.parent().unwrap());
     let _ = std::fs::write(file, text);
 }
 
 fn view(folder: Option<&Path>) -> View {
-    let mut v = View { language: lang::code(), folder: folder.map(|f| f.display().to_string()), version: None, problem: None, versions: vec![], values: vec![], keys: vec![], extras: vec![] };
+    let mut v = View { language: lang::code(), folder: folder.map(|f| f.display().to_string()), version: None, problem: None, versions: vec![], beside: false, place: String::new(), values: vec![], keys: vec![], extras: vec![] };
     let Some(dir) = folder else {
         v.problem = Some(tr("Importiere die Spieldaten von deiner CD, aus einem Abbild oder einem Ordner.").into());
         return v;
@@ -109,14 +141,19 @@ fn view(folder: Option<&Path>) -> View {
 
 /// Fassungen zur Auswahl: importierte und der Spielordner neben dem Programm.
 fn versions(app: &AppHandle, now: Option<&Path>) -> Vec<Version> {
-    let mut all = data(app).map(|d| import::installed(&d.join(GAMES))).unwrap_or_default();
+    let places = places(app);
+    let list = |i: usize| places[i].as_ref().map(|p| import::installed(p)).unwrap_or_default();
+    let here = !beside(app) as usize;
+    let mut all = list(here);
     let imported = all.len();
+    all.extend(list(1 - here));
+    let elsewhere = all.len();
     for p in start::find_game().into_iter().chain(now.map(Path::to_path_buf)) {
         if !all.contains(&p) { all.push(p); }
     }
     all.iter().enumerate().filter_map(|(i, p)| {
         let name = image::identify(&p.join(image::EXE)).ok()?;
-        Some(Version { name: if i < imported { tr(name).into() } else { format!("{} {}", tr(name), tr("(eigener Ordner)")) }, folder: p.display().to_string() })
+        Some(Version { name: if i < imported { tr(name).into() } else { format!("{} {}", tr(name), tr(if i < elsewhere { "(anderer Speicherort)" } else { "(eigener Ordner)" })) }, folder: p.display().to_string() })
     }).collect()
 }
 
@@ -125,6 +162,8 @@ fn answer(app: &AppHandle) -> View {
     let now = state.0.lock().unwrap().clone();
     let mut v = view(now.as_deref());
     v.versions = versions(app, now.as_deref());
+    v.beside = beside(app);
+    v.place = places(app)[!v.beside as usize].as_ref().map(|p| p.display().to_string()).unwrap_or_default();
     if v.version.is_some() { shape(); }
     v
 }
@@ -174,6 +213,43 @@ async fn choose(app: AppHandle, window: WebviewWindow) -> Result<View, String> {
     Ok(answer(&app))
 }
 
+/// Import oder Umzug, nie beides zugleich.
+static BUSY: Mutex<()> = Mutex::new(());
+
+/// Meldet der Oberfläche den Fortschritt in Prozent.
+fn teller(app: &AppHandle) -> impl FnMut(u64, u64) + Send + 'static {
+    let (app, mut last) = (app.clone(), u64::MAX);
+    move |done, total| {
+        let now = done * 100 / total.max(1);
+        if now != last { let _ = app.emit("import", now); }
+        last = now;
+    }
+}
+
+/// Wählt den Ort für die Spieldaten; was wir schon importiert haben, zieht mit allen Spielständen um.
+/// Gibt es eine Fassung am neuen Ort schon, bleiben beide, wo sie sind.
+#[tauri::command]
+async fn set_place(app: AppHandle, beside: bool) -> Result<View, String> {
+    let unreachable = || tr("Der Ordner für die Spieldaten ist nicht erreichbar.").to_string();
+    let [program, user] = places(&app);
+    let (from, to) = if beside { (user, program) } else { (program, user) };
+    let (from, to) = (from.ok_or_else(unreachable)?, to.ok_or_else(unreachable)?);
+    if beside && !to.parent().is_some_and(import::writable) { return Err(tr("In den Ordner des Programms lässt sich nicht schreiben.").into()); }
+    let (mut tell, mover) = (teller(&app), app.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        let _only = BUSY.try_lock().map_err(|_| tr("Es läuft schon ein Import.").to_string())?;
+        for old in import::installed(&from) {
+            let Some(new) = import::relocate(&old, &to, &mut tell)? else { continue };
+            let chosen = mover.state::<Folder>().0.lock().unwrap().as_deref() == Some(&old);
+            if chosen { choose_folder(&mover, new); }
+        }
+        let _ = std::fs::remove_dir(&from); // nur wenn er leer ist
+        Ok::<_, String>(())
+    }).await.map_err(|e| e.to_string())??;
+    if let Some(d) = data(&app) { write(&d.join(PLACE), if beside { "programm" } else { "benutzer" }); }
+    Ok(answer(&app))
+}
+
 /// Importiert die Spieldaten: "file" und "folder" fragen nach, sonst ist es ein Pfad.
 #[tauri::command]
 async fn import_game(app: AppHandle, window: WebviewWindow, from: String) -> Result<View, String> {
@@ -184,20 +260,16 @@ async fn import_game(app: AppHandle, window: WebviewWindow, from: String) -> Res
         path => Some(PathBuf::from(path).into()),
     };
     let Some(picked) = picked.map(|p| p.path().to_path_buf()) else { return Ok(answer(&app)) };
-    let root = data(&app).ok_or(tr("Der Ordner für die Spieldaten ist nicht erreichbar."))?.join(GAMES);
+    let near = beside(&app);
+    let root = places(&app)[!near as usize].clone().ok_or(tr("Der Ordner für die Spieldaten ist nicht erreichbar."))?;
+    if near && !root.parent().is_some_and(import::writable) { return Err(tr("In den Ordner des Programms lässt sich nicht schreiben.").into()); }
     let now = app.state::<Folder>().0.lock().unwrap().clone();
     // die zweite CD gehört zur gewählten Fassung, aber nur, wenn wir sie selbst importiert haben
     let now = now.filter(|n| n.starts_with(&root));
-    let teller = app.clone();
+    let mut tell = teller(&app);
     let folder = tauri::async_runtime::spawn_blocking(move || {
-        static BUSY: Mutex<()> = Mutex::new(());
         let _only = BUSY.try_lock().map_err(|_| tr("Es läuft schon ein Import.").to_string())?;
-        let mut last = u64::MAX;
-        import::run(&picked, &root, now.as_deref(), &mut |done, total| {
-            let now = done * 100 / total.max(1);
-            if now != last { let _ = teller.emit("import", now); }
-            last = now;
-        })
+        import::run(&picked, &root, now.as_deref(), &mut tell)
     }).await.map_err(|e| e.to_string())??;
     // die eigenen Einstellungen und Tasten gelten auch für die neue Fassung
     let old = app.state::<Folder>().0.lock().unwrap().clone();
@@ -260,7 +332,7 @@ pub fn run() -> i32 {
             let read = |name: &str| data(app.handle()).and_then(|d| std::fs::read_to_string(d.join(name)).ok());
             lang::choose(&read(LANGUAGE).unwrap_or_default());
             let saved = read(REMEMBERED).map(PathBuf::from).filter(|p| p.join(image::EXE).is_file());
-            let found = saved.or_else(start::find_game).or_else(|| import::installed(&data(app.handle())?.join(GAMES)).into_iter().next());
+            let found = saved.or_else(start::find_game).or_else(|| places(app.handle()).into_iter().flatten().flat_map(|p| import::installed(&p)).next());
             // das Format vor der Größe
             if let Some(dir) = &found { registry::open(dir); }
             shape();
@@ -272,7 +344,7 @@ pub fn run() -> i32 {
         .on_window_event(|window, event| if let WindowEvent::CloseRequested { .. } = event {
             if let Some(d) = data(window.app_handle()) { write(&d.join(SIZE), &host::size()); }
         })
-        .invoke_handler(tauri::generate_handler![load, set_language, select, choose, import_game, set, assign, default_keys, play])
+        .invoke_handler(tauri::generate_handler![load, set_language, select, choose, set_place, import_game, set, assign, default_keys, play])
         .run(tauri::generate_context!());
     match app {
         Ok(()) => 0,

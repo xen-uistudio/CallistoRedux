@@ -26,7 +26,8 @@ the game.
 
 The crates in the left picture were arranged for the screenshot.
 
-- **Picture:** widescreen 16:10, 16:9 and 21:9 with the correct field of view, full window resolution, smooth textures
+- **Picture:** widescreen 16:10, 16:9 and 21:9 with the correct field of view, full window resolution, smooth
+  edges, upscaled textures, glowing lights and neon signs
 - **View distance:** up to 2.6 times as far (about 1 km instead of 390 m), in four steps
 - **Frame rate:** as many frames per second as your display shows; game speed stays the same
 - **HUD:** round radar, crosshair ring, waypoint and target markers, target card, hit warnings, the next objective as text,
@@ -49,8 +50,10 @@ original HUD, cockpit and menus.
 
 A setup package of version 1.19 can be read without installing it: choose the file `…Setup-1.bin` (Inno Setup, LZMA2, each file
 packed on its own). Run any other setup program once, then choose the installed folder.
-Music stored as `Music\TrackNN.ogg` is taken along. Each version lives with its own saved games in
-`%LOCALAPPDATA%\callistoredux.launcher\spiele`.
+Music stored as `Music\TrackNN.ogg` is taken along.
+
+Each version lives with its own saved games in the folder `gamedata` next to `CallistoRedux.exe`. In the launcher you can change
+the location to the application data (`%LOCALAPPDATA%\callistoredux.launcher\spiele`); imported versions move along.
 
 The launcher and our menus are available in English and German. Voices, movies and texts of the game itself depend on the
 imported version.

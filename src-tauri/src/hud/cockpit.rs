@@ -191,6 +191,7 @@ pub fn on() -> bool { super::on() && settings::modern_cockpit() }
 
 /// An der Stelle, wo das Spiel sein Cockpit zeichnet.
 pub unsafe extern "C" fn instead(a: usize, d: usize, b: usize, c: usize) -> usize {
+    if settings::glow() { super::send(); render::glow(); }
     if !on() { return gp_call(at::COCKPIT(), a, d, b, c); }
     super::send();
     render::MUTED = true;

@@ -12,5 +12,6 @@ game_files/
 *.cue
 *.img
 spieldaten/
+gamedata/
 GPOLICE.EXE
 RES.RD?

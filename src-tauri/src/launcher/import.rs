@@ -250,6 +250,57 @@ pub fn installed(root: &Path) -> Vec<PathBuf> {
     all
 }
 
+/// Dürfen wir in diesem Ordner Dateien anlegen?
+pub fn writable(dir: &Path) -> bool {
+    let probe = dir.join(format!("callisto-{}.tmp", std::process::id()));
+    let ok = fs::OpenOptions::new().write(true).create_new(true).open(&probe).is_ok();
+    let _ = fs::remove_file(probe);
+    ok
+}
+
+/// Bringt eine Fassung nach `root` und liefert ihren neuen Ordner; None, wenn es sie dort schon gibt.
+/// Auf einem anderen Laufwerk wird kopiert und das Alte erst gelöscht, wenn alles vollständig da ist.
+pub fn relocate(from: &Path, root: &Path, tell: Tell) -> Result<Option<PathBuf>, String> {
+    let moved = |e: io::Error| format!("{} {e}", tr("Der Umzug der Spieldaten ist fehlgeschlagen:"));
+    let to = root.join(from.file_name().unwrap_or_default());
+    if to.exists() { return Ok(None); }
+    fs::create_dir_all(root).map_err(moved)?;
+    match fs::rename(from, &to) {
+        Ok(()) => return Ok(Some(to)),
+        Err(e) if e.raw_os_error() == Some(17) => {} // ERROR_NOT_SAME_DEVICE
+        Err(e) => return Err(moved(e)),
+    }
+    copy_then_remove(from, &to, root, tell).map_err(moved)?;
+    Ok(Some(to))
+}
+
+fn copy_then_remove(from: &Path, to: &Path, root: &Path, tell: Tell) -> io::Result<()> {
+    let (mut dirs, mut files) = (vec![PathBuf::new()], vec![]);
+    let mut i = 0;
+    while i < dirs.len() {
+        for e in fs::read_dir(from.join(&dirs[i]))? {
+            let e = e?;
+            let (at, about) = (dirs[i].join(e.file_name()), e.metadata()?);
+            if about.is_dir() { dirs.push(at); } else { files.push((at, about.len())); }
+        }
+        i += 1;
+    }
+    let work = Work(root.join("umzug.teil"));
+    let _ = fs::remove_dir_all(&work.0);
+    for d in &dirs { fs::create_dir_all(work.0.join(d))?; }
+    let (total, mut done) = (files.iter().map(|f| f.1).sum(), 0);
+    for (f, size) in &files {
+        let mut out = Counted { to: fs::File::create(work.0.join(f))?, done: &mut done, total, tell };
+        let n = io::copy(&mut io::BufReader::with_capacity(1 << 20, fs::File::open(from.join(f))?), &mut out)?;
+        out.to.sync_all()?;
+        if n != *size { return Err(io::Error::other(f.display().to_string())); }
+    }
+    fs::rename(&work.0, to)?;
+    // bleibt etwas liegen, ist es nur doppelt
+    let _ = fs::remove_dir_all(from);
+    Ok(())
+}
+
 /// "Track07.ogg" ist Spur 7: so liegt die CD-Musik neuerer Ausgaben im Spielordner.
 fn song(name: &str) -> Option<usize> {
     let n = name.to_ascii_lowercase().strip_prefix("track")?.strip_suffix(".ogg")?.parse().ok()?;
@@ -310,6 +361,28 @@ mod tests {
         let cue = "FILE a.bin BINARY\nTRACK 01 MODE1/2048\nINDEX 01 00:00:00\nFILE b.bin BINARY\nTRACK 02 AUDIO\nPREGAP 00:02:00\nINDEX 01 00:00:00\n";
         let t = read_cue(Path::new("x.cue"), cue, &|f| if f.ends_with("a.bin") { 1000 * 2048 } else { 300 * RAW });
         assert_eq!((t[1].start, t[1].len, t[1].at), (150 + 1000 + 150, 300, 0));
+    }
+
+    #[test]
+    fn umzug() {
+        let base = std::env::temp_dir().join(format!("callisto-umzug-{}", std::process::id()));
+        let (old, root) = (base.join("alt").join("Version 1.19"), base.join("neu"));
+        let fill = || { fs::create_dir_all(old.join("cd1")).unwrap(); fs::write(old.join("GPOLICE.SAV"), "stand").unwrap(); fs::write(old.join("cd1").join("inhalt.txt"), "1").unwrap(); };
+        let there = |d: &Path| fs::read(d.join("GPOLICE.SAV")).is_ok_and(|s| s == b"stand") && d.join("cd1").join("inhalt.txt").is_file();
+        fill();
+        let to = relocate(&old, &root, &mut |_, _| {}).unwrap().unwrap();
+        assert!(there(&to) && !old.exists());
+        // am Ziel gibt es sie schon: nichts wird angefasst
+        fill();
+        assert_eq!(relocate(&old, &root, &mut |_, _| {}), Ok(None));
+        assert!(there(&old) && there(&to));
+        // der Weg über Laufwerke hinweg
+        let (mut last, other) = ((0, 0), base.join("fern"));
+        fs::create_dir_all(&other).unwrap();
+        copy_then_remove(&old, &other.join("Version 1.19"), &other, &mut |d, t| last = (d, t)).unwrap();
+        assert!(there(&other.join("Version 1.19")) && !old.exists() && !other.join("umzug.teil").exists());
+        assert_eq!(last, (6, 6));
+        fs::remove_dir_all(base).unwrap();
     }
 
     #[test]

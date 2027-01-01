@@ -64,6 +64,12 @@ Pfade des eigenen Rechners stehen sonst in der EXE: `CARGO_ENCODED_RUSTFLAGS` mi
 LZMA2-Strom, dahinter manchmal ein leerer. Namen und Prüfsummen stehen nur in der Setup.exe; wir erkennen die Dateien der 1.19
 deshalb an Größe und CRC-32 (`KNOWN`), GPOLICE.EXE am Inhalt. Mehrere Dateien in einem Strom gehen so nicht.
 
+## Ablage der Spieldaten
+
+Neben der EXE in `gamedata` oder in den Anwendungsdaten unter `spiele`; die Wahl steht in `ablage.txt` in den Anwendungsdaten, wo auch
+Fenstergröße und Sprache bleiben. Ohne Wahl gilt `gamedata`, außer die EXE liegt im Temp-Ordner, ihr Ordner ist schreibgeschützt oder
+in den Anwendungsdaten gibt es schon Fassungen. Beim Umstellen verschiebt `import::relocate`, über Laufwerke hinweg mit Kopie.
+
 ## Prüfen
 
 `CallistoRedux.exe <Spielordner>` startet ohne Launcher. Umgebungsvariablen: `GP_INPUT` (Befehle "ms:befehl a b;…",
@@ -72,6 +78,16 @@ Launchers).
 
 `GP_STATS=1` schreibt alle zwei Sekunden die Bildrate und die Zeiten je Bild ins Protokoll, `GP_STATS=2` dazu jedes Bild
 über 30 ms. `GP_CORE` legt den Prozessorkern fest.
+
+## Kanten, Texturen, Leuchten
+
+- Kanten: bis 2200 Punkte Fensterbreite wird doppelt so fein gezeichnet, darüber mit vier Punkten je Bildpunkt in `Gl::multi`. Dessen
+  Inhalt kommt erst mit `settle` in die Textur; wer aus `targets` liest, ruft es vorher auf.
+- Texturen (`polish::sharpen`): beim Laden auf der Grafikkarte vierfach hochgerechnet (ab 257 Punkten zweifach). Ein Lanczos-Filter über
+  4x4 Punkte, längs der Kanten gestreckt, auf die vier nächsten Punkte begrenzt; so läuft in Sammeltexturen nichts ineinander.
+- Leuchten (`polish::glow`): vor Cockpit und HUD, einmal je neu begonnenem Bild (`FRESH`). Das Helle in sechs Stufen verkleinert und
+  weich wieder zusammengesetzt.
+- Gemessen ohne Bremse (Intel Arc, 2323x1451): 201 Bilder je Sekunde mit allem, 354 ohne.
 
 ## Bildrate
 

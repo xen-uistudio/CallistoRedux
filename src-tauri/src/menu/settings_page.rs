@@ -4,14 +4,15 @@ use crate::{canvas::*, lang::tr, overlay::*, settings::*, *};
 
 const X: i32 = 270;
 const W: i32 = 200;
-const Y: i32 = 88;
-const STEP: i32 = 21;
+const Y: i32 = 82;
+const STEP: i32 = 19;
 
 /// Name, Text, kleinster und größter Wert, 100 Prozent.
 const SLIDERS: [(&str, &str, i32, i32, i32); 4] = [("MouseSpeed", "Mausempfindlichkeit", 20, 300, 100), ("Brightness", "Helligkeit", 60, 200, 100), ("SfxVolume", "Soundeffekte", 0, 8, 8), ("MusicVolume", "Musik", 0, 8, 8)];
-const SWITCHES: [(&str, &str, &str, &str); 9] = [
+const SWITCHES: [(&str, &str, &str, &str); 11] = [
     ("Original", "Darstellung", "Wie 1997", "Verbessert"), ("ModernHud", "HUD", "Modern", "Original"), ("ModernCockpit", "Cockpit", "Modern", "Original"), ("ModernMenu", "Menüs", "Modern", "Original"),
-    ("SmoothMotion", "Flüssige Bewegung", "Ein", "Aus"), ("Filtering", "Texturen glätten", "Ein", "Aus"), ("Supersampling", "Doppelte Auflösung", "Ein", "Aus"),
+    ("SmoothMotion", "Flüssige Bewegung", "Ein", "Aus"), ("Supersampling", "Kanten glätten", "Ein", "Aus"), ("Filtering", "Texturen glätten", "Ein", "Aus"),
+    ("SharpTextures", "Texturen schärfen", "Ein", "Aus"), ("Glow", "Leuchten", "Ein", "Aus"),
     ("MouseFlight", "Mit der Maus fliegen", "Ein", "Aus"), ("MouseInvert", "Maus senkrecht umkehren", "Ein", "Aus"),
 ];
 /// Stufen der Sichtweite, wie in video/far.rs.
@@ -38,7 +39,7 @@ fn y_of(i: usize) -> i32 { Y + (SLIDERS.len() + i) as i32 * STEP }
 
 impl SettingsPage {
     pub unsafe fn new() -> Self {
-        let mut all: Vec<_> = (0..SWITCHES.len() + 3).map(|i| button(X, y_of(i), 96, 19, "")).collect();
+        let mut all: Vec<_> = (0..SWITCHES.len() + 3).map(|i| button(X, y_of(i), 96, 17, "")).collect();
         all.push(button(240, 430, 160, 28, tr("Zurück")));
         SettingsPage { buttons: Buttons::new(all, None), drag: None }
     }

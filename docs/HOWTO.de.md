@@ -36,6 +36,10 @@ Rechts oben wechselst du zwischen Deutsch und Englisch. Danach hast du die Wahl:
 Die zweite CD importierst du danach, während die erste Fassung ausgewählt ist. Der Launcher kopiert die nötigen Dateien, dein
 Original bleibt unverändert.
 
+Die Spieldaten und Spielstände liegen im Ordner `gamedata` neben `CallistoRedux.exe`. Unter **Speicherort** kannst du auf die
+Anwendungsdaten deines Windows-Kontos umstellen, bereits Importiertes zieht mit um. Dort landen die Daten auch, wenn sich neben der
+EXE nicht schreiben lässt, du sie direkt aus der ZIP startest oder sie schon aus einer früheren Version dort liegen.
+
 ![Der Launcher ist bereit](images/de/launcher-ready.jpg)
 
 Steht dort „Bereit zum Abheben“, wählst du die Spielweise und klickst auf **Spielen**:
@@ -54,7 +58,9 @@ Die Vorgaben passen für den Anfang. Diese Punkte lohnen einen Blick:
 | Helligkeit | höher stellen, wenn dir die Stadt zu dunkel ist |
 | Bildformat | 4:3, 16:10, 16:9 oder 21:9; im Breitbild siehst du mehr von der Welt |
 | Sichtweite | von „Wie 1997“ bis „Maximal“ |
-| Doppelte Auflösung | glattere Kanten; ausschalten, wenn das Spiel langsam läuft |
+| Kanten glätten | ruhigere Kanten; ausschalten, wenn das Spiel langsam läuft |
+| Texturen schärfen | klarere Wände, Schilder und Fenster aus der Nähe; braucht „Texturen glätten“ |
+| Leuchten | Lichter, Neon und Feuer bekommen einen Schein |
 | Modernes HUD, Cockpit, Menüs | ausschalten für das Aussehen des Originals |
 | Mit der Maus fliegen | ausschalten, um wie im Original mit den Tasten zu lenken |
 
@@ -118,7 +124,7 @@ einen roten Rahmen mit Zustandsbalken. Die Karte rechts oben zeigt das erfasste 
 - **Der Import findet kein Spiel:** In der Quelle muss `GPOLICE.EXE` liegen. Meldet der Launcher ein
   Installationsprogramm, kann er es nicht auspacken; installiere es einmal und wähle den Installationsordner.
 - **Das Spiel verlangt die CD:** Die Musik fehlt. Importiere die CUE-Datei oder einen Ordner, der die Musik enthält.
-- **Das Spiel läuft langsam:** „Doppelte Auflösung“ ausschalten, die Sichtweite verringern oder das Fenster verkleinern.
+- **Das Spiel läuft langsam:** „Kanten glätten“ und „Leuchten“ ausschalten, die Sichtweite verringern oder das Fenster verkleinern.
 - **Etwas anderes:** Öffne ein [Issue](https://github.com/xen-uistudio/CallistoRedux/issues) und hänge `callistoredux.log` aus
   dem Spielordner an, den der Launcher unter „Spielfassung“ zeigt. Bitte nie Spieldateien anhängen.
 

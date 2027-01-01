@@ -10,7 +10,8 @@ const SLIDERS = [
 const SWITCHES = [
   ['look', 'ModernHud', 'Modernes HUD'], ['look', 'ModernCockpit', 'Modernes Cockpit'], ['look', 'ModernMenu', 'Moderne Menüs'],
   ['look', 'MouseFlight', 'Mit der Maus fliegen'], ['look', 'MouseInvert', 'Maus senkrecht umkehren'],
-  ['quality', 'SmoothMotion', 'Flüssige Bewegung'], ['quality', 'Filtering', 'Texturen glätten'], ['quality', 'Supersampling', 'Doppelte Auflösung'],
+  ['quality', 'SmoothMotion', 'Flüssige Bewegung'], ['quality', 'Supersampling', 'Kanten glätten'], ['quality', 'Filtering', 'Texturen glätten'],
+  ['quality', 'SharpTextures', 'Texturen schärfen'], ['quality', 'Glow', 'Leuchten'],
 ];
 const ALWAYS = ['Brightness', 'SfxVolume', 'MusicVolume']; // wirken auch im Original
 const FORMATS = ['4:3', '16:10', '16:9', '21:9']; // wie in window.rs
@@ -43,6 +44,9 @@ function show(v) {
   $('version').hidden = !v.versions.length;
   $('version').replaceChildren(...v.versions.map(x => new Option(x.name, x.folder, false, x.folder === v.folder)));
   if (!ok) $('version').value = '';
+  $('place').value = +v.beside;
+  $('place').title = tr('Importierte Fassungen ziehen beim Umstellen mit um.');
+  $('where').textContent = v.place;
   if (!ok) return;
 
   for (const id of ['picture', 'sound', 'look', 'quality']) $(id).replaceChildren();
@@ -160,25 +164,33 @@ $('choose').onclick = async () => show(await call('choose'));
 $('version').onchange = async e => show(await call('select', { folder: e.target.value }));
 
 let busy = false; // Import läuft
-async function bring(from) {
+let doing = 'Import läuft';
+const bring = from => work('Import läuft', 'import_game', { from });
+async function work(name, command, args) {
   if (busy || playing) return;
+  doing = name;
   busy = true;
   const [title, text] = [$('headline').textContent, $('status').textContent], playable = !$('play').disabled;
   document.body.classList.add('busy');
-  try { show(await call('import_game', { from })); }
+  try { show(await call(command, args)); }
   catch { $('headline').textContent = title; $('status').textContent = text; $('play').disabled = !playable; $('mode').hidden = !playable; }
   busy = false;
   document.body.classList.remove('busy');
   $('progress').hidden = true;
 }
 listen('import', e => {
-  $('headline').textContent = tr('Import läuft');
+  $('headline').textContent = tr(doing);
   $('status').textContent = `${e.payload} %`;
   $('mode').hidden = true;
   $('progress').hidden = false;
   $('progress').ariaValueNow = e.payload;
   $('progress').firstChild.style.width = `${e.payload}%`;
 });
+$('place').onchange = async e => {
+  const old = 1 - e.target.value;
+  await work('Spieldaten ziehen um', 'set_place', { beside: e.target.value === '1' });
+  if ($('error').textContent) e.target.value = old;
+};
 $('file').onclick = () => bring('file');
 $('folder').onclick = () => bring('folder');
 listen('tauri://drag-enter', () => { $('drop').hidden = busy || playing; });

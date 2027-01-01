@@ -26,7 +26,8 @@ Spiels ist nötig.
 
 Die Kisten im linken Bild sind für die Aufnahme zusammengestellt.
 
-- **Bild:** Breitbild 16:10, 16:9 und 21:9 mit richtigem Blickwinkel, volle Fensterauflösung, geglättete Texturen
+- **Bild:** Breitbild 16:10, 16:9 und 21:9 mit richtigem Blickwinkel, volle Fensterauflösung, glatte
+  Kanten, hochgerechnete Texturen, leuchtende Lichter und Neonschilder
 - **Sichtweite:** bis zu 2,6-mal so weit (rund 1 km statt 390 m), in vier Stufen
 - **Bildrate:** so viele Bilder je Sekunde, wie der Bildschirm zeigt; das Spieltempo bleibt gleich
 - **HUD:** rundes Radar, Fadenkreuzring, Wegpunkt- und Zielmarken, Zielkarte, Trefferwarnung, nächstes Missionsziel als Text,
@@ -48,8 +49,10 @@ originales Cockpit und originale Menüs.
 3. **Verbessert** oder **Wie 1997** wählen und auf „Spielen“ klicken.
 
 Auch ein Setup-Paket der Version 1.19 lässt sich einlesen, ohne es zu installieren: die Datei `…Setup-1.bin` wählen (Inno Setup,
-LZMA2, jede Datei einzeln gepackt). Andere Setup-Programme einmal installieren und dann den Installationsordner wählen. Musik als `Music\TrackNN.ogg` wird dabei übernommen. Jede Fassung liegt mit eigenen Spielständen
-unter `%LOCALAPPDATA%\callistoredux.launcher\spiele`.
+LZMA2, jede Datei einzeln gepackt). Andere Setup-Programme einmal installieren und dann den Installationsordner wählen. Musik als `Music\TrackNN.ogg` wird dabei übernommen.
+
+Jede Fassung liegt mit eigenen Spielständen im Ordner `gamedata` neben `CallistoRedux.exe`. Im Launcher lässt sich der Speicherort
+auf die Anwendungsdaten umstellen (`%LOCALAPPDATA%\callistoredux.launcher\spiele`), die importierten Fassungen ziehen dabei mit um.
 
 Den Launcher und unsere Menüs gibt es auf Deutsch und Englisch. Stimmen, Filme und Texte des Spiels selbst hängen von der
 importierten Fassung ab.

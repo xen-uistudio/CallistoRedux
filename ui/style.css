@@ -110,6 +110,7 @@ select:hover { border-color: var(--go); }
 #error { position: fixed; right: var(--gap); bottom: var(--gap); z-index: 1; max-width: 32rem; padding: .75rem 1.25rem; background: var(--panel); border: var(--thin) solid var(--bad); }
 
 .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .1rem var(--gap); padding: .35rem 0; }
+.place { margin-top: .9rem; }
 .row select { width: auto; margin: 0; padding: .2rem .5rem; }
 .row output { color: var(--go); font-variant-numeric: tabular-nums; }
 .row input[type=range] { grid-column: 1 / -1; }

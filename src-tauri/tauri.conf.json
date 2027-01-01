@@ -1,6 +1,6 @@
 {
   "productName": "Callisto Redux",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "identifier": "callistoredux.launcher",
   "build": { "frontendDist": "../ui" },
   "app": {

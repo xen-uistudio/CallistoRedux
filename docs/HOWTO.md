@@ -36,6 +36,10 @@ You can switch between German and English at the top right. Then choose one of t
 Import the second CD afterwards, while the first version is selected. The launcher copies the files it needs; your original is
 not changed.
 
+Game data and saved games are kept in the folder `gamedata` next to `CallistoRedux.exe`. Under **Location** you can switch to the
+application data of your Windows account; anything already imported moves along. The data also goes there if the program's folder
+cannot be written to, if you start the EXE straight from the ZIP, or if an earlier version has already put it there.
+
 ![The launcher is ready](images/en/launcher-ready.jpg)
 
 When it says "Ready for take-off", choose how you want to play and click **Play**:
@@ -54,7 +58,9 @@ The defaults are a good start. These are worth a look:
 | Brightness | turn it up if the city is too dark for you |
 | Picture format | 4:3, 16:10, 16:9 or 21:9; widescreen shows more of the world |
 | View distance | from "Like 1997" to "Maximum" |
-| Double resolution | smoother edges; switch it off if the game runs slowly |
+| Smooth edges | calmer edges; switch it off if the game runs slowly |
+| Sharpen textures | clearer walls, signs and windows up close; needs "Smooth textures" |
+| Glow | lights, neon and fire get a soft glow |
 | Modern HUD, cockpit, menus | switch off to get the original look |
 | Fly with the mouse | switch off to steer with the keyboard as in the original |
 
@@ -118,7 +124,7 @@ have completed at least one. **Load game** in the main menu brings it back.
 - **The import finds no game:** the source must contain `GPOLICE.EXE`. If the launcher reports an
   installer, it cannot unpack it; install it once and choose the installed folder.
 - **The game asks for the CD:** the music is missing. Import the CUE file or a folder that contains the music.
-- **The game runs slowly:** switch off "Double resolution", reduce the view distance or make the window smaller.
+- **The game runs slowly:** switch off "Smooth edges" and "Glow", reduce the view distance or make the window smaller.
 - **Anything else:** open an [issue](https://github.com/xen-uistudio/CallistoRedux/issues) and attach `callistoredux.log` from
   the game folder shown in the launcher under "Game version". Please never attach game files.
 

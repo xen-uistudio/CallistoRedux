@@ -80,6 +80,10 @@ loaded! {
     glGenerateMipmap(target: u32);
     glDeleteFramebuffers(n: i32, b: *const u32);
     glUniform2f(at: i32, x: f32, y: f32);
+    glGenQueries(n: i32, q: *mut u32);
+    glBeginQuery(target: u32, q: u32);
+    glEndQuery(target: u32);
+    glGetQueryObjectuiv(q: u32, what: u32, v: *mut u32);
     glUniform4i(at: i32, x: i32, y: i32, z: i32, w: i32);
     glActiveTexture(unit: u32);
     glFramebufferTexture2D(target: u32, slot: u32, kind: u32, t: u32, level: i32);

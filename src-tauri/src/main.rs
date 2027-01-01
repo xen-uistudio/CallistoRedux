@@ -27,7 +27,7 @@ use input::{controls, dinput, pad, pilot};
 use launcher::{archive, host, import, inno, start};
 use menu::{canvas, controls_page, front, overlay, pause_menu, settings_page};
 use runtime::{at, game, image, imports, log, mem, native, registry};
-use video::{cabin, d3d, ddraw, far, gl, render, smooth, wide, window};
+use video::{cabin, d3d, ddraw, far, gl, polish, render, smooth, wide, window};
 
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();

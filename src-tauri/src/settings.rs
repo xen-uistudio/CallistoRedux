@@ -5,9 +5,9 @@ use crate::{at, image, mem::*, registry, window};
 /// Bildformat, Nummer in window::FORMATS; ohne Eintrag das des Bildschirms.
 pub const FORMAT: &str = "PictureFormat";
 /// Name in registry.txt und Vorgabe.
-pub const ALL: [(&str, u32); 16] = [("Original", 0), ("Filtering", 1), ("Supersampling", 1), ("FrameRate", 0), ("Brightness", 100), ("MouseSpeed", 100),
+pub const ALL: [(&str, u32); 18] = [("Original", 0), ("Filtering", 1), ("Supersampling", 1), ("FrameRate", 0), ("Brightness", 100), ("MouseSpeed", 100),
     ("SmoothMotion", 1), ("ModernHud", 1), ("ModernMenu", 1), (FORMAT, 0),
-    ("MouseFlight", 1), ("MouseInvert", 0), ("SfxVolume", 5), ("MusicVolume", 5), ("ViewDistance", 3), ("ModernCockpit", 1)];
+    ("MouseFlight", 1), ("MouseInvert", 0), ("SfxVolume", 5), ("MusicVolume", 5), ("ViewDistance", 3), ("ModernCockpit", 1), ("SharpTextures", 1), ("Glow", 1)];
 
 static mut NOW: [u32; ALL.len()] = [0; ALL.len()];
 
@@ -46,7 +46,11 @@ pub unsafe fn save() {
 pub fn original() -> bool { value(0) != 0 }
 /// Texturen auch in der Ferne und schräg gesehen glatt.
 pub fn filter() -> bool { !original() && value(1) != 0 }
-/// In doppelter Auflösung zeichnen und verkleinern.
+/// Texturen mit klaren Kanten hochrechnen.
+pub fn sharp() -> bool { filter() && value(16) != 0 }
+/// Lichter, Neon und Feuer bekommen einen Schein.
+pub fn glow() -> bool { !original() && value(17) != 0 }
+/// Kantenglättung: in doppelter Auflösung zeichnen und verkleinern, in großen Fenstern mit vier Punkten je Bildpunkt.
 pub fn double() -> bool { !original() && value(2) != 0 }
 /// Höchstens so viele Bilder je Sekunde; 0: so viele, wie der Bildschirm zeigt.
 pub fn frame_rate() -> u32 { if original() { 30 } else { value(3) } }
