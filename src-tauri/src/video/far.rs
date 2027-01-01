@@ -12,6 +12,7 @@ const TILE: i32 = 0x20000;
 /// Speicher für die Zeichnungen eines Bildes; im Original 512 KB aus dem knappen Vorrat des Spiels.
 const ROOM: usize = 4 << 20;
 static mut MEMORY: usize = 0;
+static mut PLACED: bool = false;
 
 type Tiles = Vec<[i32; 2]>;
 static mut GROUND: Tiles = vec![];
@@ -85,7 +86,10 @@ unsafe extern "C" fn look(_: usize, _: usize, _: usize, _: usize) -> usize {
     if MEMORY != 0 && memory != 0 && memory != MEMORY {
         wr(at::DRAWINGS(), MEMORY);
         wr(at::DRAWINGS_END(), MEMORY + ROOM);
+        PLACED = true;
     }
+    // Beim Schließen mitten in der Mission gibt das Spiel alles frei und will danach noch ein Bild zeichnen.
+    if memory == 0 && PLACED && !hud::MENUS { log!("Speicher schon frei: das Spiel endet"); game::exit(0); }
     let now = [rd::<i32>(at::HAZE_FROM()), rd::<i32>(at::SIGHT())];
     if now != SET || BASE[1] == 0 { BASE = now; }
     let want = if hud::MENUS { BASE } else { reach(BASE, settings::sight()) };

@@ -30,7 +30,7 @@ static mut START: f64 = 0.0;
 /// Der größte gesehene Vorrat je Waffe: das Spiel kennt keinen Höchstwert.
 pub(super) static mut MOST: [i32; WEAPONS] = [0; WEAPONS];
 /// Ort und Spielzeit für die Geschwindigkeit.
-static mut BEFORE: ([i32; 3], i32) = ([0; 3], 0);
+static mut BEFORE: ([i32; 3], f64) = ([0; 3], 0.0);
 static mut SPEED: f32 = 0.0;
 pub(super) static mut PUSH: f32 = 0.0;
 static mut TASKS: Option<Tasks> = None;
@@ -46,6 +46,12 @@ unsafe fn place(object: usize) -> Option<[i32; 3]> {
     if node == 0 { return None; }
     let p = gp_call(at::WORLD_PLACE(), node, rd(at::TIME()), 0, 0);
     (p != 0).then(|| rd(p))
+}
+
+/// Kurs, Nase und Querlage, wie sie im Bild zu sehen sind, in Grad.
+pub(super) unsafe fn attitude(player: usize) -> V3 {
+    let node: usize = rd(player + NODE);
+    if node == 0 { [0.0; 3] } else { smooth::attitude(node) }
 }
 
 fn between(a: [i32; 3], b: [i32; 3]) -> V3 { std::array::from_fn(|i| b[i].wrapping_sub(a[i]) as f32) }
@@ -91,11 +97,10 @@ unsafe fn contacts(player: usize) -> Vec<Contact> {
         if mesh != 0 && o != player && rd::<u8>(mesh + 0x7d) & 0x40 != 0 {
             if let Some(at) = place(o) {
                 let actor: usize = rd(o + 0x68);
-                let (state, full): (usize, i32) = (rd(n + 0x10), rd(n + 0x14));
                 let side = rd(n + 4);
                 all.push(Contact {
                     node: n, object: o, side, kind: rd(o + 0x18), at, actor,
-                    health: if state == 0 || full <= 0 { 1.0 } else { (rd::<i32>(state) as f32 / full as f32).clamp(0.0, 1.0) },
+                    health: state(n),
                     scanned: rd::<u8>(n + 8) & 2 != 0,
                     attacks: side != 0 && actor != 0 && me != 0 && rd::<usize>(actor + 0x30) == me,
                     duty: None, done: false,
@@ -109,6 +114,34 @@ unsafe fn contacts(player: usize) -> Vec<Contact> {
 
 fn side(node_side: u32, flags: u8) -> (&'static str, u32) {
     match node_side { 0 => ("G-POLICE", TINT), 1 => ("KRAKOV", RED), 2 => ("NANOSOFT", WARM), 3 if flags & 2 != 0 => ("ZIVIL", GREEN), _ => ("UNBEKANNT", 0xd6deea) }
+}
+
+/// Womit der Pilot gerade zu tun hat, für die Anzeige im Cockpit.
+pub(super) struct Focus { pub name: &'static str, pub tone: u32, pub far: f32, pub health: Option<f32>, /** Richtung im Bild von oben gesehen, in Grad. */ pub turn: f32 }
+
+/// Das erfasste Ziel, sonst der Wegpunkt.
+pub(super) unsafe fn focus() -> Option<Focus> {
+    let player: usize = rd(at::PLAYER());
+    let here = place(player)?;
+    let course = attitude(player)[0];
+    let make = |to: [i32; 3], name, tone, health| { let d = between(here, to); Focus { name: tr(name), tone, far: metres(d), health, turn: d[0].atan2(d[2]).to_degrees() - course } };
+    let t: usize = rd(at::TARGET());
+    let o: usize = if t == 0 { 0 } else { rd(t + 12) };
+    if o != 0 && o != player {
+        if let Some(there) = place(o) {
+            let (name, tone) = side(rd(t + 4), rd(t + 8));
+            return Some(make(there, name, tone, Some(state(t))));
+        }
+    }
+    let to = waypoint(player)?;
+    let f = make(to, "WEGPUNKT", GOLD, None);
+    (!reached(player, f.far)).then_some(f)
+}
+
+/// Zustand eines Eintrags der Radarliste von 0 bis 1.
+unsafe fn state(t: usize) -> f32 {
+    let (now, full): (usize, i32) = (rd(t + 0x10), rd(t + 0x14));
+    if now == 0 || full <= 0 { 1.0 } else { (rd::<i32>(now) as f32 / full as f32).clamp(0.0, 1.0) }
 }
 
 /// Wohin der Auftrag führt. Liegt es unter einer anderen Kuppel, der Durchgang dorthin.
@@ -138,7 +171,8 @@ pub unsafe fn draw(s: &mut Sheet, words: Vec<super::Word>) {
     if health < SHOWN - 0.001 && now - HIT > 0.6 { HIT = now; }
     if now - HIT > 0.35 { SHOWN = health.max(SHOWN - dt * 0.7); }
     let Some(here) = place(player) else { return };
-    let course = rd::<u16>(at::PITCH_HEADING()) as f32 * 360.0 / 65536.0;
+    let [course, _, bank] = attitude(player);
+    let course = course.rem_euclid(360.0);
     let bearing = |d: V3| d[0].atan2(d[2]).to_degrees() - course;
     let mut all = contacts(player);
     let tasks = TASKS.get_or_insert_default();
@@ -163,7 +197,7 @@ pub unsafe fn draw(s: &mut Sheet, words: Vec<super::Word>) {
     edges(s, health, now);
     crosshair(s, player, here, w);
     drawn(s, 150, 600, Path::Sweep { c: (mid, MID), r: 20.0, from: 0.0, to: 360.0 });
-    ring(s, player, here, mid, dt);
+    ring(s, player, here, bank, mid, dt);
     drawn(s, 600, 900, Path::Lift { c: (mid, MID), r: RING, half: 72.0 });
     compass(s, mid, course, goal.map(|g| (bearing(between(here, g.0)), g.1)), all.iter().find(|c| c.node == target).map(|c| (bearing(between(here, c.at)), side(c.side, 0).1)));
     drawn(s, 1200, 800, Path::Scan { x0: mid - 150.0, x1: mid + 150.0, y0: 10.0, y1: 34.0 });
@@ -224,11 +258,11 @@ unsafe fn crosshair(s: &mut Sheet, player: usize, here: [i32; 3], w: f32) {
 }
 
 /// Bögen um die Bildmitte: links Schub mit Tempo, rechts Vorrat mit Höhe; dazwischen die Querlage.
-unsafe fn ring(s: &mut Sheet, player: usize, here: [i32; 3], mid: f32, dt: f32) {
+unsafe fn ring(s: &mut Sheet, player: usize, here: [i32; 3], bank: f32, mid: f32, dt: f32) {
     let c = (mid, MID);
-    let time: i32 = rd(at::TIME());
+    let time = smooth::time();
     let passed = time - BEFORE.1;
-    if !(0..=1000).contains(&passed) { (BEFORE, SPEED) = ((here, time), 0.0); } else if passed >= 60 {
+    if !(0.0..=1000.0).contains(&passed) { (BEFORE, SPEED) = ((here, time), 0.0); } else if passed >= 60.0 {
         let speed = metres(between(BEFORE.0, here)) / passed as f32 * 3600.0;
         // schneller fliegt nichts: das Spiel hat die Maschine versetzt
         if speed < 2000.0 { SPEED += (speed - SPEED) * 0.4; }
@@ -279,7 +313,6 @@ unsafe fn ring(s: &mut Sheet, player: usize, here: [i32; 3], mid: f32, dt: f32) 
     }
 
     // Querlage: der künstliche Horizont
-    let bank = rd::<i16>(at::PITCH_HEADING() + 4) as f32 * 360.0 / 65536.0;
     for d in [90.0, 270.0] {
         s.line(around(c, 58.0, d + bank), around(c, 80.0, d + bank), 0.9, color(TINT, 0.75), color(TINT, 0.25));
         let end = around(c, 58.0, d + bank);
@@ -409,7 +442,7 @@ fn rim(x: f32, y: f32, z: f32, w: f32) -> Option<(P, f32)> {
     Some(((w / 2.0 + dx * k, MID + dy * k), dx.atan2(-dy).to_degrees()))
 }
 
-fn far_text(m: f32) -> String { if m >= 1000.0 { format!("{:.1} km", m / 1000.0) } else { format!("{} m", m.round() as i32) } }
+pub(super) fn far_text(m: f32) -> String { if m >= 1000.0 { format!("{:.1} km", m / 1000.0) } else { format!("{} m", m.round() as i32) } }
 
 /// Der Wegpunkt des Auftrags in der Welt.
 unsafe fn marker(s: &mut Sheet, goal: [i32; 3], old: bool, here: [i32; 3], w: f32, taken: &mut Vec<P>) {
@@ -534,8 +567,7 @@ unsafe fn aim(s: &mut Sheet, t: usize, contact: Option<&Contact>, here: [i32; 3]
     if let Some(k) = contact { if k.attacks { c = RED; } else if matches!(k.duty, Some(Duty::Scan | Duty::Destroy)) { c = GOLD; } else if k.done { c = GREY; } }
     let Some((x, y, z, k)) = seen(there, w) else { return };
     let far = far_text(metres(between(here, there)));
-    let (now_at, full): (usize, i32) = (rd(t + 0x10), rd(t + 0x14));
-    let health = if now_at == 0 || full <= 0 { 1.0 } else { (rd::<i32>(now_at) as f32 / full as f32).clamp(0.0, 1.0) };
+    let health = state(t);
     card(s, t, name, c, &far, health, w);
     let attacks = contact.is_some_and(|c| c.attacks);
     if let Some((p, deg)) = rim(x, y, z, w) {

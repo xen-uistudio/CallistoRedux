@@ -29,6 +29,9 @@ weitere Fassung kommt dort eine Spalte dazu.
 
 - Filme spielt das Spiel selbst (MPEG) in 640x480x32; in 16 Bit stimmen die Farben nicht, darum bieten wir 32 Bit an.
 - WM_ACTIVATEAPP(0) bricht Filme ab und wird währenddessen verschluckt.
+- Bei WM_ACTIVATEAPP(1) gibt das Spiel Bild, Texturen und CD frei (0x4656d0, 0x46a330) und baut sie erst in der nächsten
+  Nachrichtenschleife neu auf; Waffenauswahl und Laden zeichnen vorher weiter und stürzen ab. `window::install` schaltet das ab.
+- Wird das Fenster bei offenem eigenen Menü geschlossen, ist beim WM_QUIT schon alles freigegeben: `overlay::run` beendet das Programm dort.
 - Die CD-Prüfung vergleicht die Längen der Musikspuren. Die OGG-Dateien passen dazu, fehlende Musik nicht.
 - Ohne gespeicherte Einstellungen ist kein Eingabegerät gewählt ([0x5324b8] = 0); wir wählen die Tastatur (0xe0).
 - REG_SZ-Werte schreibt das Spiel mit zu kleiner Länge; wie Windows 95 nehmen wir die ganze Zeichenkette.
@@ -141,8 +144,11 @@ Die erste Angabe ist ein Akteur oder, mit -1 bei +4, eine Gruppe aus bis zu fün
 - Orte sind in den 480 Zeilen des HUDs angegeben, dazu die Entfernung. Radar, Hülle und Waffe liegen in Fassungen, das Modell entsteht je Bildbreite neu.
   Im Format 4:3 hat in der Mitte nur der Horizont Platz.
 - Eigener Rahmen mit Tiefe, 4 Punkte je Bildpunkt (bei doppelter Auflösung keiner extra). Das Bild der Stadt, auf 256x128 verkleinert, dient als Licht und Spiegelung.
-- Beim Drehen gibt es bis zu 6 Zeilen nach, Treffer und Nachbrenner rütteln; `follow` nimmt die Anzeigen darauf mit.
-- Neigung und Querlage bei PITCH_HEADING +2 und +4: positiv ist Nase nach unten und Rolle nach links.
+- Beim Drehen gibt es bis zu 6 Zeilen nach, Treffer rütteln; `follow` nimmt die Anzeigen darauf mit.
+- Neigung und Querlage bei PITCH_HEADING +2 und +4: positiv ist Nase nach unten und Rolle nach links. Diese Winkel springen nur je
+  Rechenschritt weiter (etwa 55 mal je Sekunde) und eilen dem Bild bis zu 2 Grad voraus. Alles Gezeigte nimmt deshalb `smooth::attitude`,
+  das die Winkel aus der Lage im jetzigen Bild rechnet, und `smooth::time` als Zeit dazu.
+- Das Glas auf der Hutze zeigt das erfasste Ziel, sonst den Wegpunkt (`flight::focus`), mit Pfeil in die Richtung.
 - `ModernCockpit` wirkt nur mit dem modernen HUD, weil es um dessen Anzeigen gebaut ist.
 
 ## Sichtweite

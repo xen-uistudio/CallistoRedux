@@ -55,6 +55,12 @@ unsafe fn run(what: &str, a: i32, b: i32, c: i32) {
         "up" => controls::raw(a as usize, false),
         "vk" => { PostMessageA(main, 0x100, a as usize, 1); pause(80); PostMessageA(main, 0x101, a as usize, UP); }
         "close" => { PostMessageA(main, 0x10, 0, 0); }
+        // wie ein Wechsel in ein anderes Fenster und nach so vielen ms zurück
+        "away" => {
+            for m in [0x1c, 0x06] { PostMessageA(main, m, 0, 1); }
+            pause(a.max(300) as u64);
+            for m in [0x1c, 0x06] { PostMessageA(main, m, 1, 1); }
+        }
         "move" => pilot::moved(a, b),
         // gleichmäßige Mausbewegung wie von einer Maus mit 1000 Hz: Punkte je Sekunde x, y, Dauer in ms
         "glide" => {
@@ -154,7 +160,8 @@ pub unsafe fn trace() {
     let n: usize = crate::mem::rd(o + 0x2c);
     let (s, m) = (pilot::stick(), crate::mem::rd::<[i16; 9]>(n + 0x24));
     let r: [i16; 4] = crate::mem::rd(crate::at::PITCH_HEADING());
-    t.push(format!("{:.3};{};{:.4};{:.4};{};{}", seconds() * 1000.0, crate::mem::rd::<i32>(crate::at::TIME()), s.0, s.1, m.map(|v| v.to_string()).join(";"), r.map(|v| v.to_string()).join(";")));
+    let shown = smooth::attitude(n);
+    t.push(format!("{:.3};{};{:.4};{:.4};{};{};{};{}", seconds() * 1000.0, crate::mem::rd::<i32>(crate::at::TIME()), s.0, s.1, m.map(|v| v.to_string()).join(";"), r.map(|v| v.to_string()).join(";"), shown.map(|v| format!("{v:.3}")).join(";"), hud::sway().map(|v| format!("{v:.5}")).join(";")));
 }
 
 pub static mut PICK: Option<(f32, f32)> = None;

@@ -45,6 +45,8 @@ static mut LATE: f64 = 0.0;
 static mut OFFSET: f64 = 0.0;
 static mut READY: bool = false;
 static mut INSTALLED: bool = false;
+/// Spielzeit, die das jetzige Bild zeigt, in ms.
+static mut SHOWS: f64 = 0.0;
 /// Schritte und Bilder, für die Prüfung.
 pub static mut STEPS: u32 = 0;
 
@@ -165,8 +167,22 @@ unsafe extern "C" fn simulate(a: usize, d: usize, b: usize, c: usize) -> usize {
     let at = now - OFFSET - LATE - 1.0;
     let older = at < TIMES[1] as f64;
     let (a, b) = if older { (TIMES[0], TIMES[1]) } else { (TIMES[1], TIMES[2]) };
-    shift(older, ((at - a as f64) / (b - a).max(1) as f64).clamp(0.0, 1.0) as f32);
+    let f = ((at - a as f64) / (b - a).max(1) as f64).clamp(0.0, 1.0);
+    shift(older, f as f32);
+    SHOWS = a as f64 + (b - a) as f64 * f;
     0
+}
+
+/// Die Spielzeit zu dem, was im Bild zu sehen ist, in ms.
+pub unsafe fn time() -> f64 { if MOVED { SHOWS } else { rd::<i32>(at::TIME()) as f64 } }
+
+/// Kurs, Nase (nach unten) und Querlage (nach links) der eigenen Maschine, so wie das Bild sie zeigt, in Grad.
+/// Die Winkel des Spiels selbst springen nur bei jedem Rechenschritt weiter und eilen dem Bild voraus.
+pub unsafe fn attitude(node: usize) -> [f32; 3] { angles(rd(node + MATRIX)) }
+
+fn angles(m: [i16; 9]) -> [f32; 3] {
+    let m = m.map(|v| v as f32 / 16384.0);
+    [m[6].atan2(m[8]), -m[7].atan2(m[6].hypot(m[8])), m[1].atan2(m[4])].map(f32::to_degrees)
 }
 
 /// Das Bild ist gezeigt.
@@ -174,4 +190,23 @@ unsafe extern "C" fn shown(a: usize, d: usize, b: usize, c: usize) -> usize {
     testing::trace();
     restore();
     gp_call(at::CLOCK(), a, d, b, c)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Gleiche Vorzeichen wie die Winkel des Spiels: Kurs 90, Nase 30 Grad nach oben, 45 Grad nach rechts.
+    #[test]
+    fn attitude() {
+        for want in [[0.0f32, 0.0, 0.0], [90.0, -30.0, -45.0], [-170.0, 60.0, 20.0]] {
+            let [(hs, hc), (ps, pc), (bs, bc)] = want.map(|d| d.to_radians().sin_cos());
+            let (nose, side) = ([hs * pc, -ps, hc * pc], [hc, 0.0, -hs]);
+            let top = [hs * ps, pc, hc * ps];
+            let row = |a: f32, b: f32| -> [f32; 3] { std::array::from_fn(|i| side[i] * a + top[i] * b) };
+            let all = [row(bc, bs), row(-bs, bc), nose].concat();
+            let got = angles(std::array::from_fn(|i| (all[i] * 16384.0).round() as i16));
+            for i in 0..3 { assert!((got[i] - want[i]).abs() < 0.05, "{want:?} {got:?}"); }
+        }
+    }
 }

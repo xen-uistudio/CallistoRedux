@@ -123,6 +123,9 @@ addresses! {
     // Bild
     SET_MODE        0x46634c  0x46afa0;
     SET_MODE_CALL   0x448d49  0x457e13;
+    /// Gibt Bild, Texturen und CD frei, wenn das Spiel wieder in den Vordergrund kommt.
+    COME_BACK       0x4656d0  0x46a330;
+    COME_BACK_CALL  0x464ea1  0x469932;
     MODES           0x51f860  0x588b10;
     MODE_COUNT      0x51f8e0  0x588b90;
     CAMERA          0x487060  0x4925f0;

@@ -44,7 +44,7 @@ const TEXTS: &[(&str, &str)] = &[
     ("SCANNEN", "SCAN"),
     ("ZERSTÖREN", "DESTROY"),
     ("SCHÜTZEN", "PROTECT"),
-    ("WEGPUNKT", "WAYPOINT"),
+    ("WEGPUNKT", "WAYPOINT"), ("KEIN ZIEL", "NO TARGET"),
     ("ERLEDIGT", "DONE"),
     ("GREIFT AN", "ATTACKING"),
     ("NÄCHSTES ZIEL", "NEXT OBJECTIVE"),

@@ -129,7 +129,8 @@ pub unsafe fn run(page: Box<dyn Page>) {
     SetTimer(HWND, 1, 30, 0); // fürs Gamepad
     while !PAGES.is_empty() {
         if GetMessageW(&mut m, 0, 0, 0) <= 0 {
-            PostQuitMessage(m.w as i32);
+            // Das Fenster wurde geschlossen und das Spiel hat schon alles freigegeben: nicht mehr dorthin zurück.
+            game::exit(m.w as u32);
             PAGES.clear();
             break;
         }

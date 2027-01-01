@@ -75,6 +75,7 @@ unsafe fn prepare(folder: &Path) -> Result<usize, String> {
     SetProcessInformation(GetCurrentProcess(), 4, [1, 1, 0].as_ptr(), 12);
     settings::load();
     controls::load();
+    window::install();
     pilot::install();
     pause_menu::install();
     front::install();

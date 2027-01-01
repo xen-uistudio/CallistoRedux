@@ -109,7 +109,7 @@ impl Mesh {
 /// Wo die Anzeigen des HUDs liegen; das Pult ist um sie herum gebaut.
 const RADAR: P = (66.0, 406.0);
 
-struct Cockpit { width: f32, mesh: Vec<Point>, ship: Option<Board>, sky: Board, arms: Option<Board>, lamps: Board, fresh: bool }
+struct Cockpit { width: f32, mesh: Vec<Point>, ship: Option<Board>, sky: Board, lens: Board, arms: Option<Board>, lamps: Board, fresh: bool }
 
 /// Oberkante des Pults: in der Mitte eine flache Hutze, außen zieht es zum Bügel hoch.
 fn top(x: f32, w: f32) -> f32 {
@@ -175,17 +175,17 @@ fn build(w: f32) -> Cockpit {
     for i in 0..5 { m.stud(Board::new((i as f32 - 2.0) * 11.0, 476.5, 0.99, (0.0, 0.0), 0.0, 8.0), 1.7, 1.2, if i == 2 { LAMP } else { METAL }); }
     let out = if free > 118.0 { half - 262.0 + 128.0 } else { 0.0 };
     if free > 150.0 { for s in [-1.0, 1.0] { for i in 0..3 { m.stud(Board::new(s * (out / 2.0 + 58.0).min(126.0 + (free - 126.0) / 2.0), 428.0 + i as f32 * 13.0, 1.06, (0.0, 0.0), 0.0, 4.0), 3.2, 1.8, if i == 0 { LAMP } else { METAL }); } } }
-    // der Projektor des HUDs auf der Hutze
-    let lens = Board::new(0.0, 397.0, 1.10, (15.0, 1.6), 0.0, 20.0);
-    m.screen(&lens, 1.6, 2.6);
-    Cockpit { width: w, mesh: m.all, ship, sky, arms, lamps, fresh: true }
+    // die Zielanzeige auf der Hutze
+    let lens = Board::new(0.0, 393.0, 1.10, (50.0, 6.2), 0.0, 20.0);
+    m.screen(&lens, 2.5, 2.6);
+    Cockpit { width: w, mesh: m.all, ship, sky, lens, arms, lamps, fresh: true }
 }
 
 static mut COCKPIT: Option<Cockpit> = None;
 /// Verschiebung und Drehung in diesem Bild; ohne Cockpit keine.
 static mut SHIFT: Option<[f32; 4]> = None;
 static mut SWAY: [f32; 3] = [0.0; 3];
-static mut LAST: ([i16; 3], f64) = ([0; 3], 0.0);
+static mut LAST: (V3, f64) = ([0.0; 3], 0.0);
 
 pub fn on() -> bool { super::on() && settings::modern_cockpit() }
 
@@ -206,15 +206,14 @@ pub unsafe extern "C" fn instead(a: usize, d: usize, b: usize, c: usize) -> usiz
 /// Das Cockpit eilt der Nase etwas voraus, der Kopf kommt nach; Treffer rütteln daran.
 unsafe fn sway(now: f64) -> [f32; 4] {
     let dt = ((now - LAST.1) as f32).max(0.0);
-    let is: [i16; 3] = rd(at::PITCH_HEADING());
+    let is = flight::attitude(rd(at::PLAYER()));
     let was = std::mem::replace(&mut LAST, (is, now)).0;
-    let turned: V3 = std::array::from_fn(|i| is[i].wrapping_sub(was[i]) as f32 * 360.0 / 65536.0);
+    let turned: V3 = std::array::from_fn(|i| (is[i] - was[i] + 540.0).rem_euclid(360.0) - 180.0);
     if dt > 0.5 || turned.iter().any(|t| t.abs() > 25.0) { SWAY = [0.0; 3]; } else {
         for i in 0..3 { SWAY[i] = ((SWAY[i] + turned[i] * 0.35) * (-dt * 5.0).exp()).clamp(-6.0, 6.0); }
     }
     let hit = (1.0 - (now - flight::HIT) as f32 / 0.5).clamp(0.0, 1.0);
-    let boost = if rd::<i16>(rd::<usize>(at::PLAYER()) + flight::THRUST) > 105 { 0.22 } else { 0.0 };
-    let shake = |hz: f64| (now * hz * std::f64::consts::TAU).sin() as f32 * (hit * hit * 3.0 + boost);
+    let shake = |hz: f64| (now * hz * std::f64::consts::TAU).sin() as f32 * hit * hit * 3.0;
     [(SWAY[0] + shake(13.0)) / FOCAL, (SWAY[1] * 0.8 + shake(17.0)) / FOCAL, 0.0, (SWAY[2] * 0.10).to_radians()]
 }
 
@@ -231,6 +230,9 @@ pub unsafe fn follow(s: &mut Sheet, from: (usize, usize)) {
     let w = s.width;
     for v in s.flat[from.0..].iter_mut().chain(s.text[from.1..].iter_mut()) { (v.x, v.y) = seen(spot(v.x - w / 2.0, v.y, 1.0), shift, w); }
 }
+/// Für die Prüfung.
+pub unsafe fn moved() -> [f32; 4] { LATEST }
+static mut LATEST: [f32; 4] = [0.0; 4];
 /// Nach dem Bild: im nächsten ist es vielleicht nicht mehr da.
 pub unsafe fn over() { SHIFT = None; }
 
@@ -249,7 +251,7 @@ unsafe fn draw() {
     let look = Look { width: w, focal: FOCAL, shift, light: [part(16), part(8), part(0), power], time: (now % 1000.0) as f32 };
     if !cabin::draw(c.fresh.then_some(&c.mesh[..]), &look) { return; }
     c.fresh = false;
-    SHIFT = Some(shift);
+    (SHIFT, LATEST) = (Some(shift), shift);
 
     let mut s = Sheet { flat: vec![], text: vec![], width: w };
     let mut show = |b: &Board, paint: unsafe fn(&mut Sheet, P)| {
@@ -260,6 +262,7 @@ unsafe fn draw() {
         s.text.extend(own.text.into_iter().map(place));
     };
     show(&c.sky, horizon);
+    show(&c.lens, aim);
     show(&c.lamps, lamps);
     if let Some(b) = &c.ship { show(b, ship); }
     if let Some(b) = &c.arms { show(b, arms); }
@@ -268,11 +271,25 @@ unsafe fn draw() {
     render::resume();
 }
 
+/// Was erfasst ist, sonst der Weg zum Auftrag: Richtung, Name, Zustand und Entfernung.
+unsafe fn aim(s: &mut Sheet, half: P) {
+    let (x, y) = (half.0 - 4.0, -4.6);
+    let Some(f) = flight::focus() else {
+        let none = tr("KEIN ZIEL");
+        s.plain(none, -super::font::width(none) * 3.75, y, 7.5, color(mix(SOFT, 0x16202e, 0.35), 1.0));
+        return;
+    };
+    s.arrow((-x + 3.0, 0.0), 3.6, f.turn, color(f.tone, 1.0));
+    s.plain(f.name, -x + 10.0, y, 7.5, color(mix(f.tone, WHITE, 0.35), 1.0));
+    let far = flight::far_text(f.far);
+    s.plain(&far, x - super::font::width(&far) * 7.5, y, 7.5, color(WHITE, 1.0));
+    if let Some(h) = f.health { s.bar(-x + 10.0, half.1 - 2.0, x * 2.0 - 10.0, 1.1, h, 0.0, if h > 0.3 { f.tone } else { RED }); }
+}
+
 /// Künstlicher Horizont.
 unsafe fn horizon(s: &mut Sheet, half: P) {
-    let a: [i16; 3] = rd(at::PITCH_HEADING());
-    // das Spiel zählt nach unten und nach links
-    let (pitch, bank) = (-a[1] as f32 * 360.0 / 65536.0, a[2] as f32 * 360.0 / 65536.0);
+    let [_, down, bank] = flight::attitude(rd(at::PLAYER()));
+    let pitch = -down;
     let r = half.1 - 4.0;
     let per = r / 40.0;
     let (sin, cos) = bank.to_radians().sin_cos();
@@ -287,12 +304,14 @@ unsafe fn horizon(s: &mut Sheet, half: P) {
     for i in 0..n { s.wedge_of(mid, ring(i), ring(i + 1), color(0x2a2f38, 1.0), color(0x11141b, 1.0)); }
     let long = r * open.sin();
     s.line(ball(-long, d), ball(long, d), 0.7, color(WHITE, 0.95), color(WHITE, 0.95));
-    for step in -8..=8 {
+    for step in -8i32..=8 {
         if step == 0 { continue; }
         let y = d - step as f32 * 10.0 * per;
-        let x: f32 = if step % 2 == 0 { 8.0 } else { 4.5 };
+        let x: f32 = if step % 3 == 0 { 7.5 } else { 4.5 };
         if x.hypot(y) > r - 1.5 { continue; }
         s.line(ball(-x, y), ball(x, y), 0.45, color(WHITE, 0.6), color(WHITE, 0.6));
+        // die Zahlen zeigen, wie steil es ist
+        if step % 3 == 0 && (x + 4.0).hypot(y) < r - 3.0 { let p = ball(x + 4.0, y); s.word(&(step.abs() * 10).to_string(), p.0, p.1 - 2.8, 4.4, 0.5, color(WHITE, 0.85)); }
     }
     s.arc((0.0, 0.0), r, 0.0, 360.0, 0.9, color(TINT, 0.9), color(TINT, 0.9));
     for d in [-60.0, -45.0, -30.0, -15.0, 0.0, 15.0, 30.0, 45.0, 60.0] { s.line(around((0.0, 0.0), r - 2.6, d), around((0.0, 0.0), r, d), 0.6, color(WHITE, 0.7), color(WHITE, 0.7)); }

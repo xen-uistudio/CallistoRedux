@@ -62,6 +62,9 @@ macro_rules! clocks {
 hidden! { laps_ LAPS; timer_ TIMER; }
 clocks! { laps laps_; timer timer_; }
 
+/// Bewegung des Cockpits, für die Prüfung.
+pub unsafe fn sway() -> [f32; 4] { cockpit::moved() }
+
 pub fn on() -> bool {
     unsafe { INSTALLED && settings::modern_hud() }
 }

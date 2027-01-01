@@ -120,7 +120,7 @@ unsafe extern "system" fn proc_(hwnd: H, msg: u32, w: usize, l: isize) -> isize 
         host::TAKE_KEYS => { if overlay::open() { overlay::focus(); } else { SetFocus(hwnd); } return 0; }
         0x08 => controls::release_all(), // WM_KILLFOCUS
         // das Spiel bräche den Film ab
-        0x1c if w == 0 && (at::film() || testing::ACTIVE) => return 0,
+        0x1c if w == 0 && (at::film() || testing::ACTIVE && l != 1) => return 0,
         // Alt und F10 sind Spieltasten, kein Weg ins Fenstermenü
         0x112 if w & 0xfff0 == 0xf100 => return 0,
         0x100 | 0x101 | 0x104 | 0x105 => {
@@ -226,6 +226,14 @@ pub unsafe fn place(hwnd: H, width: i32) {
     let (w, h) = (width + f.0, width * rh / rw + f.1);
     SetWindowPos(hwnd, 0, a.l + (a.w() - w) / 2, a.t + (a.h() - h) / 2, w, h, 0x14);
 }
+
+/// Nach einem Wechsel in ein anderes Fenster gäbe das Spiel das ganze Bild frei, weil es damals verloren
+/// war, und baute es erst später neu auf. Waffenauswahl und Besprechung zeichnen aber vorher weiter und
+/// stürzen ab. Bei uns geht nichts verloren, also bleibt alles, wie es ist.
+pub unsafe fn install() {
+    if !image::known() || !crate::mem::replace_call(at::COME_BACK_CALL(), at::COME_BACK(), keep) { log!("Rückkehr ins Fenster nicht erkannt: wie im Original"); }
+}
+unsafe extern "C" fn keep(_a: usize, _d: usize, _b: usize, _c: usize) -> usize { 0 }
 
 // ---- Importe des Spiels ------------------------------------------------------------------------
 
